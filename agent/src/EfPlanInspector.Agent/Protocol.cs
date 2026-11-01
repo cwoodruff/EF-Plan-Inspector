@@ -1,0 +1,176 @@
+using System.Buffers;
+using System.Text;
+using System.Text.Json;
+
+namespace EfPlanInspector.Agent;
+
+/// <summary>
+/// Newline-delimited JSON messages. See docs/protocol.md. Every message is one JSON object with a "type" field.
+/// </summary>
+internal static class Protocol
+{
+    public const int Version = 1;
+
+    public static byte[] Hello(string token, int pid, string processName, string runtime, DateTimeOffset startedAt) =>
+        Line(w =>
+        {
+            w.WriteString("type", "hello");
+            w.WriteNumber("protocol", Version);
+            w.WriteString("token", token);
+            w.WriteString("agentVersion", AgentVersion);
+            w.WriteNumber("pid", pid);
+            w.WriteString("processName", Safe(processName));
+            w.WriteString("runtime", Safe(runtime));
+            w.WriteString("startedAt", startedAt.UtcDateTime.ToString("O"));
+        });
+
+    public static byte[] Command(CapturedCommand c, bool revealValues) =>
+        Line(w =>
+        {
+            w.WriteString("type", "command");
+            w.WriteString("commandId", c.CommandId.ToString());
+            w.WriteString("connectionId", c.ConnectionId.ToString());
+            w.WriteString("sqlHash", c.SqlHash);
+            w.WriteString("sql", Safe(c.Sql));
+            w.WriteString("commandType", c.CommandType);
+            w.WriteString("executeMethod", c.ExecuteMethod);
+            w.WriteBoolean("isAsync", c.IsAsync);
+            w.WriteString("source", c.Source);
+            w.WriteString("provider", c.Provider);
+            WriteNullableString(w, "dataSource", c.DataSource);
+            WriteNullableString(w, "database", c.Database);
+            w.WriteString("startedAt", c.StartedAt.UtcDateTime.ToString("O"));
+            w.WriteNumber("durationMs", Math.Round(c.DurationMs, 3));
+            if (c.RecordsAffected is { } affected)
+                w.WriteNumber("recordsAffected", affected);
+            else
+                w.WriteNull("recordsAffected");
+            w.WriteBoolean("logParameterValues", c.LogParameterValues);
+            w.WriteBoolean("valuesRevealed", revealValues);
+
+            w.WriteStartArray("parameters");
+            foreach (var p in c.Parameters)
+            {
+                w.WriteStartObject();
+                w.WriteString("name", Safe(p.Name));
+                w.WriteString("dbType", p.DbType);
+                WriteNullableString(w, "providerType", p.ProviderType);
+                w.WriteNumber("size", p.Size);
+                w.WriteNumber("precision", p.Precision);
+                w.WriteNumber("scale", p.Scale);
+                w.WriteString("direction", p.Direction);
+                w.WriteBoolean("isNull", p.IsDbNull);
+                if (revealValues)
+                    WriteNullableString(w, "value", ValueText.Format(p.Value) is { } text ? Safe(text) : null);
+                else
+                    w.WriteBoolean("masked", true);
+                w.WriteEndObject();
+            }
+            w.WriteEndArray();
+
+            w.WriteStartArray("frames");
+            foreach (var f in c.Frames)
+            {
+                w.WriteStartObject();
+                w.WriteString("method", Safe(f.Method));
+                w.WriteString("file", Safe(f.File));
+                w.WriteNumber("line", f.Line);
+                w.WriteNumber("column", f.Column);
+                w.WriteEndObject();
+            }
+            w.WriteEndArray();
+            w.WriteString("callSiteSource", c.CallSiteSource);
+
+            if (c.Error is { } error)
+            {
+                w.WriteStartObject("error");
+                w.WriteString("type", error.Type);
+                w.WriteString("message", Safe(error.Message));
+                if (error.Number is { } number)
+                    w.WriteNumber("number", number);
+                else
+                    w.WriteNull("number");
+                w.WriteEndObject();
+            }
+            else
+            {
+                w.WriteNull("error");
+            }
+        });
+
+    public static byte[] Rows(Guid commandId, int rows) =>
+        Line(w =>
+        {
+            w.WriteString("type", "rows");
+            w.WriteString("commandId", commandId.ToString());
+            w.WriteNumber("rows", rows);
+        });
+
+    public static byte[] Dropped(long total) =>
+        Line(w =>
+        {
+            w.WriteString("type", "dropped");
+            w.WriteNumber("count", total);
+        });
+
+    public static string AgentVersion => typeof(Protocol).Assembly.GetName().Version?.ToString(3) ?? "0.0.0";
+
+    private static byte[] Line(Action<Utf8JsonWriter> body)
+    {
+        var buffer = new ArrayBufferWriter<byte>(512);
+        using (var writer = new Utf8JsonWriter(buffer))
+        {
+            writer.WriteStartObject();
+            body(writer);
+            writer.WriteEndObject();
+        }
+        var bytes = new byte[buffer.WrittenCount + 1];
+        buffer.WrittenSpan.CopyTo(bytes);
+        bytes[^1] = (byte)'\n';
+        return bytes;
+    }
+
+    private static void WriteNullableString(Utf8JsonWriter w, string name, string? value)
+    {
+        if (value is null)
+            w.WriteNull(name);
+        else
+            w.WriteString(name, Safe(value));
+    }
+
+    /// <summary>Replaces lone UTF-16 surrogates, which JSON cannot carry, with U+FFFD.</summary>
+    internal static string Safe(string value)
+    {
+        for (var i = 0; i < value.Length; i++)
+        {
+            var c = value[i];
+            if (char.IsHighSurrogate(c) && i + 1 < value.Length && char.IsLowSurrogate(value[i + 1]))
+            {
+                i++;
+                continue;
+            }
+            if (char.IsSurrogate(c))
+                return Repair(value);
+        }
+        return value;
+    }
+
+    private static string Repair(string value)
+    {
+        var builder = new StringBuilder(value.Length);
+        for (var i = 0; i < value.Length; i++)
+        {
+            var c = value[i];
+            if (char.IsHighSurrogate(c) && i + 1 < value.Length && char.IsLowSurrogate(value[i + 1]))
+            {
+                builder.Append(c).Append(value[i + 1]);
+                i++;
+            }
+            else
+            {
+                builder.Append(char.IsSurrogate(c) ? '�' : c);
+            }
+        }
+        return builder.ToString();
+    }
+}

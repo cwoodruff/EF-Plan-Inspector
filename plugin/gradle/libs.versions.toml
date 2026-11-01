@@ -1,0 +1,15 @@
+[versions]
+kotlin = "2.4.21"
+# Latest stable from https://www.jetbrains.com/intellij-repository/releases/com/jetbrains/intellij/rider/riderRD/maven-metadata.xml
+riderSdk = "2026.2.4"
+junit = "6.1.3"
+
+[libraries]
+junit4 = "junit:junit:4.13.2"
+junit-jupiter = { group = "org.junit.jupiter", name = "junit-jupiter", version.ref = "junit" }
+junit-launcher = { group = "org.junit.platform", name = "junit-platform-launcher", version.ref = "junit" }
+
+[plugins]
+gradleIntelliJPlatform = "org.jetbrains.intellij.platform:2.19.0"
+gradleJvmWrapper = "me.filippov.gradle.jvm.wrapper:0.16.0"
+kotlinJvm = { id = "org.jetbrains.kotlin.jvm", version.ref = "kotlin" }

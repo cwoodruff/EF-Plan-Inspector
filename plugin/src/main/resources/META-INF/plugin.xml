@@ -1,0 +1,17 @@
+<idea-plugin>
+    <id>dev.woody.efinspector</id>
+    <name>EF Plan Inspector</name>
+    <vendor>Chris Woody Woodruff</vendor>
+    <description><![CDATA[
+    Shows the SQL that EF Core sends to SQL Server while your app runs, links each command to its C# line,
+    and shows the query plan and related SQL Server data.
+    ]]></description>
+
+    <depends>com.intellij.modules.rider</depends>
+
+    <extensions defaultExtensionNs="com.intellij">
+        <rider.patchCommandLine implementation="dev.woody.efinspector.run.InspectorPatchCommandLineExtension"/>
+        <toolWindow id="EF Plan Inspector" anchor="bottom" icon="AllIcons.Toolwindows.ToolWindowDataView"
+                    factoryClass="dev.woody.efinspector.ui.InspectorToolWindowFactory"/>
+    </extensions>
+</idea-plugin>

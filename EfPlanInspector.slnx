@@ -1,0 +1,12 @@
+<Solution>
+  <Folder Name="/agent/" />
+  <Folder Name="/agent/src/">
+    <Project Path="agent/src/EfPlanInspector.Agent/EfPlanInspector.Agent.csproj" />
+  </Folder>
+  <Folder Name="/agent/tests/">
+    <Project Path="agent/tests/EfPlanInspector.Agent.Tests/EfPlanInspector.Agent.Tests.csproj" />
+  </Folder>
+  <Folder Name="/samples/">
+    <Project Path="samples/QueryLab/QueryLab.csproj" />
+  </Folder>
+</Solution>

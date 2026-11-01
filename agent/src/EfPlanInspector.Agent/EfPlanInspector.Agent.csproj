@@ -1,0 +1,26 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    Startup hook loaded into the user's app through DOTNET_STARTUP_HOOKS.
+    A hook must target the same or an older runtime than the app, so net6.0 is the floor.
+    It must not reference any NuGet package: the hook can only use the shared framework.
+  -->
+  <PropertyGroup>
+    <TargetFramework>net6.0</TargetFramework>
+    <RootNamespace>EfPlanInspector.Agent</RootNamespace>
+    <AssemblyName>EfPlanInspector.Agent</AssemblyName>
+    <Version>0.1.0</Version>
+    <DebugType>portable</DebugType>
+    <GenerateDocumentationFile>false</GenerateDocumentationFile>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="EfPlanInspector.Agent.Tests" />
+    <InternalsVisibleTo Include="EfPlanInspector.IntegrationTests" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <EmbeddedResource Include="Sql\*.sql" LogicalName="EfPlanInspector.Agent.Sql.%(Filename)%(Extension)" />
+  </ItemGroup>
+
+</Project>
