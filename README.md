@@ -82,4 +82,4 @@ All documentation is in [docs/](docs/README.md): getting started, architecture, 
 
 ## License
 
-No license has been chosen yet. Third-party components are listed in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+See [LICENSE](LICENSE). Third-party components are listed in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).

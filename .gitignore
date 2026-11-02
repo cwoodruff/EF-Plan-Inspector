@@ -19,3 +19,5 @@ out/
 
 # Plans can contain parameter values
 *.sqlplan
+# Test fixture plans hold only test data and must be committed
+!plugin/src/test/resources/plans/**/*.sqlplan
