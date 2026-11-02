@@ -193,8 +193,9 @@ internal sealed class EfCapture : IObserver<DiagnosticListener>, IDisposable
         if (error is not null)
             captured.Error = DescribeError(error);
 
-        CommandCompleted?.Invoke(captured, command);
+        // The command goes into the queue before plan work starts, so its snapshot always follows it.
         _emit(captured);
+        CommandCompleted?.Invoke(captured, command);
     }
 
     private void OnDataReaderDisposing(object payload)

@@ -21,6 +21,8 @@ Sample messages live in `docs/protocol-fixtures/`. The agent's tests write them 
 | `rows` | EF disposed the data reader | `commandId`, `rows`, `readCount` |
 | `dropped` | The queue dropped events | `count`, the running total |
 | `disabled` | The agent hit an internal failure and turned itself off | `reason`: exception type, message and agent method. Never parameter values. |
+| `snapshot` | Background plan lookup finished for a statement, once per statement, after its first `command` | `sqlHash`, `result` |
+| `response` | Answer to a `request` | `requestId`, `kind`, `sqlHash`, `result` |
 
 `command` fields:
 
@@ -38,8 +40,18 @@ Sample messages live in `docs/protocol-fixtures/`. The agent's tests write them 
 
 `rows` details: EF's `ReadCount` counts calls to `Read`, including the last one that finds no row, so a reader read to the end has `readCount` = rows + 1. The reader is already closed when EF raises `DataReaderDisposing`, so the agent can't tell whether the app stopped reading early. `rows` is `readCount - 1` (never below 0), which is exact when the app reads to the end, as EF's `ToList`, `First`, `Single` and `Count` do.
 
+`result` (plan work) fields:
+
+- `status`: `ok`, `noPlan`, `unsupported` (not SQL Server through Microsoft.Data.SqlClient, or a parameter type that can't be declared), `notLocal` (host not allowed), `permission`, `refused`, `appExited` (set by the plugin), `error`.
+- `message`: why, when `status` is not `ok`. `notes`: explanations that apply even when `ok`, such as why stats are absent.
+- `permissions`: null, or `viewServerPerformanceState`, `viewServerState`, `viewDatabaseState`, `showplan`, `alterScopedConfiguration`, `lastQueryPlanStats`, `productVersion`, `database`.
+- `plans`: each has `label` (`CachedPlan`, `LastActualPlan`, `QueryStorePlan`, `FreshCompile`, `ActualReplay`), `queryHash`, `queryPlanHash`, `statementText`, `xml` (showplan XML; may contain parameter values), `stats` (from sys.dm_exec_query_stats, times in microseconds, `setOptions` from sys.dm_exec_plan_attributes) and `queryStore` (Query Store ids, forcing, and averages), each null when not applicable.
+
 ## Plugin to agent
 
 | type | When | Fields |
 |---|---|---|
 | `welcome` | Reply to a valid `hello` | `protocol` |
+| `request` | The user asks for plan work | `requestId` (unique per connection), `kind`, `sqlHash` |
+
+Request kinds: `snapshot` (read the plans again), `enablePlanStats` (turn on LAST_QUERY_PLAN_STATS in the statement's database, then snapshot; only after the user confirms), `compare` (snapshot plus a fresh compile for the latest runtime values). The agent answers every request with a `response` of the same `kind`.

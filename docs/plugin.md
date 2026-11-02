@@ -43,6 +43,12 @@ Only the suspending overloads of the extension are overridden. The deprecated on
 - Left: one row per exact SQL text in the selected run: SQL, count, total, maximum and last duration, rows of the last execution, source file and line, and flags. `N+1?` means the statement ran at least the threshold number of times within the window; `error` means at least one execution failed.
 - Right, Query tab: an execution picker (newest first), the SQL, duration, rows read, records affected, execute method, EF command source, server and database, where the call site came from, the error if any, the parameters (values show as `(hidden)` unless revealed), and the C# call stack. Double-click a frame or press Enter to open the file at that line. Frames marked "approximate line" point at the method's first statement.
 
+Plan tab: the plan from the background snapshot, drawn with html-query-plan in JCEF. A picker lists every plan found, with its label and statement; a line under it says what the label means. Notes explain gaps, such as OPTION (RECOMPILE) or LAST_QUERY_PLAN_STATS being off. Refresh reads the plans again (only while the app runs). Open XML shows the plan in an in-memory editor tab. Save .sqlplan warns that plans can contain parameter values before it asks where to save. Without JCEF the plan shows as XML text. The page loads nothing from outside, can't navigate or open windows, and follows the IDE's light or dark theme.
+
+Stats tab: for each plan cache row, executions, elapsed and CPU times, reads, writes and rows, compile and last execution times, plan generation, and the set options decoded from `set_options`. For a Query Store plan it shows Query Store averages. Below are the login's permissions and, when LAST_QUERY_PLAN_STATS is off, a button that turns it on after a confirmation that explains the cost.
+
+Every tab has an empty state (no selection), a loading state (waiting for the agent), an error state (permission or SQL errors in plain words) and an unsupported state (not SQL Server, or a host that isn't allowed).
+
 ## Settings
 
 | Setting | Scope | Default | Where |

@@ -218,7 +218,8 @@ public class Scenarios
     public void AutoParameterized()
     {
         using var db = NewContext();
-        var name = db.Items.Where(i => i.Id == 5).Select(i => i.Name).First(); // @line:auto-parameterized
-        _out.WriteLine($"auto-parameterized: {name}");
+        // No TOP, one table, equality on the key: a statement SQL Server parameterizes by itself.
+        var names = db.Items.Where(i => i.Id == 5).Select(i => i.Name).ToList(); // @line:auto-parameterized
+        _out.WriteLine($"auto-parameterized: {names[0]}");
     }
 }

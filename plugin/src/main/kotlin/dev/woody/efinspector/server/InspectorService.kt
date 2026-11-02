@@ -7,6 +7,7 @@ import com.intellij.openapi.diagnostic.thisLogger
 import com.intellij.openapi.project.Project
 import dev.woody.efinspector.model.CaptureStore
 import dev.woody.efinspector.protocol.AgentMessage
+import dev.woody.efinspector.protocol.PlanProtocol
 import dev.woody.efinspector.settings.InspectorAppSettings
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.delay
@@ -23,6 +24,8 @@ class InspectorService(private val project: Project, private val scope: Coroutin
     private var server: AgentSocketServer? = null
     private var token: String = SocketPaths.newToken()
     private val statusListeners = CopyOnWriteArrayList<() -> Unit>()
+    private val sessions = java.util.concurrent.ConcurrentHashMap<Int, AgentSession>()
+    private val nextRequestId = java.util.concurrent.atomic.AtomicLong(1)
     private val launches = ArrayList<Long>()
     private val hellos = ArrayList<Long>()
 
@@ -62,6 +65,24 @@ class InspectorService(private val project: Project, private val scope: Coroutin
         }
     }
 
+    /**
+     * Asks the agent of a running app for plan work. Returns false when the app has exited, because
+     * the agent, the connection and the parameter values only exist inside it.
+     */
+    fun request(runId: Int, kind: String, sqlHash: String): Boolean {
+        val session = sessions[runId]?.takeIf { it.isOpen } ?: return false
+        store.markPending(runId, sqlHash, kind)
+        return try {
+            session.send(PlanProtocol.request(nextRequestId.getAndIncrement(), kind, sqlHash))
+            true
+        } catch (e: Exception) {
+            thisLogger().info("EF Plan Inspector could not send a request", e)
+            false
+        }
+    }
+
+    fun isConnected(runId: Int): Boolean = sessions[runId]?.isOpen == true
+
     fun addStatusListener(listener: () -> Unit) {
         statusListeners += listener
     }
@@ -84,6 +105,7 @@ class InspectorService(private val project: Project, private val scope: Coroutin
                 hellos.removeAll { it < cutoff }
             }
             store.limits = InspectorAppSettings.getInstance().limits()
+            sessions[session.id] = session
             store.startRun(session.id, session.hello)
             setStatus("Connected: ${session.hello.processName} (pid ${session.hello.pid}, ${session.hello.runtime}).")
         }
@@ -93,6 +115,7 @@ class InspectorService(private val project: Project, private val scope: Coroutin
         }
 
         override fun sessionEnded(session: AgentSession) {
+            sessions.remove(session.id)
             store.endRun(session.id)
             setStatus("${session.hello.processName} (pid ${session.hello.pid}) exited.")
         }

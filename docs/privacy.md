@@ -21,7 +21,7 @@ The agent can see real values in memory either way, because it reads them from t
 
 - SQL text. EF inlines constants, for example with `EF.Constant(...)` or literal values in a query. Those appear in the text whatever the masking setting.
 - Error messages from SQL Server can quote values.
-- Query plans (milestone 2 and later) can contain compiled and runtime parameter values. They stay in memory, and the UI warns before Save .sqlplan.
+- Query plans contain the values they were compiled for (ParameterCompiledValue), and actual plans their runtime values. The agent sends plan XML to the plugin over the same local socket whatever the masking setting. Plans stay in memory; Open XML uses an in-memory editor tab, and Save .sqlplan warns before writing a file.
 
 ## Where data lives
 

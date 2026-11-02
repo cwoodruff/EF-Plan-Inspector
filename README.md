@@ -6,13 +6,13 @@ You don't change your app. The plugin loads a small .NET agent into processes yo
 
 ## Status
 
-Work proceeds in milestones. Milestones 0 and 1 are done; the rest are planned.
+Work proceeds in milestones. Milestones 0 to 2 are done; the rest are planned.
 
 | Milestone | Scope | State |
 |---|---|---|
 | 0. Link | Plugin injects the agent, agent connects, SQL text appears in a basic tool window | Done |
 | 1. Capture | Grouped statement list, Query tab, click-through to source, masking, settings, capture integration tests | Done |
-| 2. Plans | Plan worker, Plan and Stats tabs, permission messages | Planned |
+| 2. Plans | Plan worker, Plan and Stats tabs, permission messages | Done |
 | 3. Diagnosis | Compare, Findings, History and Tables tabs, replay | Planned |
 | 4. Finish | Release docs, overhead report, distributable zip | Planned |
 

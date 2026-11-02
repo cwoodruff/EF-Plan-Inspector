@@ -62,6 +62,28 @@ Duration is EF's execution time. It doesn't include reading the results.
 - Nothing is sent until the plugin accepts the token. The handshake waits up to five seconds.
 - At process exit the agent waits up to two seconds for the queue to drain.
 
+## Plan worker
+
+All SQL Server work happens in the agent, inside the app, so the plugin never needs credentials.
+
+- One background worker per server and database runs one job at a time. Every command has a 15 second timeout.
+- Connections are clones of the app's own connection (`((ICloneable)connection).Clone()`), which keep the credentials after SqlClient strips the password from `ConnectionString`. Only `Microsoft.Data.SqlClient.SqlConnection` is supported; other providers still capture but report plans as unsupported.
+- Plan work runs only when the data source is `localhost`, `127.0.0.1`, `::1`, `(local)`, `.`, `(localdb)` or a host in `EFINSPECTOR_ALLOWED_HOSTS`. Protocol prefixes, ports and instance names are ignored when comparing.
+- Each new statement gets one background snapshot, so short runs such as tests still get plans. At exit the agent waits up to two seconds for snapshot jobs before flushing the queue.
+- T-SQL lives in embedded `Sql/*.sql` resources with parameters. The only text the agent assembles is the fresh-compile procedure, whose body is the app's own command text.
+
+Lookup order, each result labeled with what it is:
+
+1. Command with parameters: the plan cache by text. The cached text starts with the parameter declaration, so the match is on its end. Parameter Sensitive Plan variants are then added by query hash.
+2. Command without parameters: compile it under SHOWPLAN_XML for the query hash, then the plan cache by hash, because SQL Server may have parameterized the text itself.
+3. For each cache row: stats, the statement's plan (`CachedPlan`), and the last actual plan (`LastActualPlan`) when LAST_QUERY_PLAN_STATS is on.
+4. No cache row: Query Store by query hash (`QueryStorePlan`), with the hash from a fresh compile when needed.
+5. Still nothing: the fresh compile itself (`FreshCompile`), which is not what ran.
+
+Fresh compile: the command becomes `CREATE PROCEDURE #efpi_<guid> @p type, ... AS <sql>`, called under SET SHOWPLAN_XML ON as an RPC with typed parameters, or, if that returns no plan, as `EXEC` with literal values. Showplan must be confirmed on (a probe returns a plan document instead of a value) before the call; otherwise nothing runs. Showplan is turned off and the procedure dropped in `finally`. If that cleanup fails, the agent clears the connection pool, so no app query can get a session left in showplan mode.
+
+Permissions are read first. Missing VIEW SERVER PERFORMANCE STATE or VIEW SERVER STATE, VIEW DATABASE STATE or SHOWPLAN each produce a sentence saying what is missing and what it costs. LAST_QUERY_PLAN_STATS is only turned on when the user confirms it in the plugin.
+
 ## Failure
 
 Any exception inside the agent disables it: it unsubscribes from EF, empties the queue and closes the socket. A missing socket, a file that isn't a socket, a wrong token, or the plugin closing the connection all end the same way, silently.

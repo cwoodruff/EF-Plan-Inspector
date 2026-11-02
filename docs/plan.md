@@ -20,6 +20,12 @@
 8. Compiled expression trees (dynamic methods) on the stack throw on `MetadataToken`. The first version disabled the agent inside explicit transactions because of this. They are now skipped.
 9. QueryLab's web mode (`serve`) is net10.0 only, so the net8.0 build runs on the .NET 8 runtime without ASP.NET Core 8, which this machine doesn't have. The concurrency and socket-loss tests run on net10.0.
 10. The agent reports internal failures to the plugin with a `disabled` message before turning itself off, so a silent stop shows up in the tool window.
+11. On this server (SQL Server 2025 17.0.4075.5) the wrapper's RPC call with CommandType.StoredProcedure returns the full plan, so the literal EXEC is only the fallback. All the spike's plan facts held.
+12. The `compare` request (fresh compile for the latest runtime value) is built in milestone 2 because the sniffing and hash tests need it. The Compare tab comes in milestone 3.
+13. Without the SHOWPLAN permission, SET SHOWPLAN_XML ON and the `SELECT 1` probe both succeed; the denial comes when the procedure is compiled, still under showplan. To prove that a failed SET stops the EXEC, the agent has an internal test seam that undoes the SET right after it runs.
+14. No Parameter Sensitive Plan variants appeared for the QueryLab queries, so the variants test uses two cache rows created by different SET options. The resolver also looks up PSP variants by hash, because their cached text gets an extra PLAN PER VALUE option.
+15. The low-privilege tests create a login on the test server (`efpi_lowpriv_<8 hex>`) with a user in EfInspectorTest only, and drop it afterwards. That is a server-level object, outside EfInspectorTest.
+16. The plugin depends on the bundled `com.intellij.modules.jcef` plugin, which holds JCEF in Rider 2026.2. Rider's JCEF is Chromium 144; html-query-plan rendered a SQL Server 2025 plan in headless Chrome 156 here.
 
 ## Approach
 

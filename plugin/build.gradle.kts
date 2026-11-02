@@ -27,6 +27,7 @@ dependencies {
         }
         jetbrainsRuntime()
         bundledModule("intellij.rider.rdclient.dotnet")
+        bundledPlugin("com.intellij.modules.jcef")
         pluginVerifier()
     }
 

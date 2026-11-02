@@ -19,10 +19,12 @@ internal enum AgentState
 internal sealed class InspectorAgent : IDisposable
 {
     private static readonly TimeSpan ExitFlushTimeout = TimeSpan.FromSeconds(2);
+    private static readonly TimeSpan PlanFlushTimeout = TimeSpan.FromSeconds(2);
 
     private readonly AgentConfig _config;
     private readonly EventQueue<object> _queue;
     private readonly EfCapture _capture;
+    private readonly Plans.PlanService _plans;
     private readonly ManualResetEventSlim _senderDone = new(false);
     private readonly object _writeGate = new();
     private Socket? _socket;
@@ -38,6 +40,8 @@ internal sealed class InspectorAgent : IDisposable
         _config = config;
         _queue = new EventQueue<object>(config.QueueCapacity);
         _capture = new EfCapture(new CallSiteResolver(config.ProjectRoot), Enqueue, Fail);
+        _plans = new Plans.PlanService(config, Send);
+        _capture.CommandCompleted += _plans.OnCommand;
     }
 
     public AgentState State => _state;
@@ -182,13 +186,20 @@ internal sealed class InspectorAgent : IDisposable
                     Fail(null, "The plugin closed the connection.");
                     return;
                 }
-                // Requests from the plugin arrive here in later protocol versions; unknown types are ignored.
+                HandleRequest(line);
             }
         }
         catch (Exception ex)
         {
             Fail(ex);
         }
+    }
+
+    private void HandleRequest(byte[] line)
+    {
+        using var doc = JsonDocument.Parse(line);
+        if (doc.RootElement.TryGetProperty("type", out var type) && type.GetString() == "request")
+            _plans.Handle(doc.RootElement.Clone());
     }
 
     /// <summary>Sends a pre-built message from any thread.</summary>
@@ -226,6 +237,8 @@ internal sealed class InspectorAgent : IDisposable
             // Test runs and console apps exit quickly; give queued events a moment to reach the plugin.
             if (_state == AgentState.Disabled)
                 return;
+            // Snapshots for statements the app just ran are worth a short wait.
+            _plans.WaitIdle(PlanFlushTimeout);
             _queue.Complete();
             _senderDone.Wait(ExitFlushTimeout);
         }
@@ -257,6 +270,7 @@ internal sealed class InspectorAgent : IDisposable
         try
         {
             _capture.Dispose();
+            _plans.Dispose();
             _queue.Complete();
             _stream?.Dispose();
             _socket?.Dispose();

@@ -38,6 +38,16 @@ object Protocol {
             )
             "dropped" -> Dropped(count = obj.long("count") ?: 0)
             "disabled" -> AgentDisabled(reason = obj.str("reason").orEmpty())
+            "snapshot" -> Snapshot(
+                sqlHash = obj.str("sqlHash") ?: throw ProtocolException("snapshot without sqlHash"),
+                result = PlanProtocol.parseResult(obj["result"] as? JsonObject),
+            )
+            "response" -> PlanResponse(
+                requestId = obj.long("requestId") ?: throw ProtocolException("response without requestId"),
+                kind = obj.str("kind").orEmpty(),
+                sqlHash = obj.str("sqlHash").orEmpty(),
+                result = PlanProtocol.parseResult(obj["result"] as? JsonObject),
+            )
             null -> throw ProtocolException("Message has no type.")
             else -> UnknownMessage(type, obj)
         }

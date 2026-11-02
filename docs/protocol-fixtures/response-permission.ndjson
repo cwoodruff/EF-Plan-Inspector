@@ -1,0 +1,1 @@
+{"type":"response","requestId":7,"kind":"compare","sqlHash":"e004ebd5b5532a4b","result":{"status":"permission","message":"This login can\u0027t read the plan cache and lacks SHOWPLAN, so no plan can be shown. Grant VIEW SERVER PERFORMANCE STATE or VIEW SERVER STATE, and SHOWPLAN.","notes":[],"permissions":null,"plans":[]}}

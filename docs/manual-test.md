@@ -30,3 +30,19 @@ These need a person clicking through Rider. Run them in the sandbox IDE.
 5. Open Settings > Tools > EF Plan Inspector, check Reveal parameter values, apply, and run again. Expected: the parameter shows `rare`.
 6. Type `Orders` in the filter. Expected: only statements on the Orders table remain.
 7. Run twice more. Expected: the run selector lists all runs; picking an older one shows its statements and stays on it until you pick Latest run.
+
+## Milestone 2: plans
+
+Use Settings > Appearance to switch themes. Do steps 2 to 6 once in a light theme (IntelliJ Light) and once in a dark theme (Darcula or Dark).
+
+1. Run QueryLab (net10.0) with `serve`, and in a browser open `http://127.0.0.1:<port>/scenario/sniffing` (the port is in the Run console after `listening:`). Keep the app running.
+2. Select the `SUM` statement and open the Plan tab. Expected: within a few seconds a graphical plan appears with the label `CachedPlan`, a line explaining it, and a QueryHash. Operators include an Index Seek and a Key Lookup. Lines connect the operators and are visible against the background.
+3. Hover over an operator. Expected: a tooltip with estimated rows and costs, readable in the current theme.
+4. Click links or try to drag the page. Expected: nothing navigates and no window opens.
+5. Click Open XML. Expected: an editor tab named `CachedPlan.sqlplan.xml` with the showplan XML, read-only.
+6. Click Save .sqlplan. Expected: a warning that plans can contain parameter values, then a save dialog. Cancel either.
+7. Switch theme with the Plan tab open. Expected: the plan redraws in the new theme.
+8. Open the Stats tab. Expected: executions, elapsed and CPU times, reads, compile time, and set options such as `251: ANSI_PADDING, Parallel Plan, ...`, followed by the permissions line.
+9. If LAST_QUERY_PLAN_STATS is off, click Turn on LAST_QUERY_PLAN_STATS. Expected: a confirmation naming EfInspectorTest and the cost; after OK, the line shows it on and the Plan tab lists a `LastActualPlan` as well. Turn it off afterwards with `ALTER DATABASE SCOPED CONFIGURATION SET LAST_QUERY_PLAN_STATS = OFF` in EfInspectorTest.
+10. Run the `recompile` scenario. Expected: the Plan tab shows `QueryStorePlan` and a note that OPTION (RECOMPILE) plans are not cached; the Stats tab shows Query Store averages.
+11. Stop the app. Expected: Plan and Stats still show what was captured; Refresh is disabled with a tooltip saying the app has exited.

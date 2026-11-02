@@ -5,6 +5,11 @@ import dev.woody.efinspector.protocol.AgentMessage
 import dev.woody.efinspector.protocol.CommandMessage
 import dev.woody.efinspector.protocol.Dropped
 import dev.woody.efinspector.protocol.Hello
+import dev.woody.efinspector.protocol.PlanResponse
+import dev.woody.efinspector.protocol.PlanResult
+import dev.woody.efinspector.protocol.PlanStatus
+import dev.woody.efinspector.protocol.RequestKind
+import dev.woody.efinspector.protocol.Snapshot
 import dev.woody.efinspector.protocol.Rows
 import dev.woody.efinspector.protocol.SourceFrame
 import java.time.Instant
@@ -73,9 +78,23 @@ class StatementGroup(val sqlHash: String, val sql: String) {
     }
 }
 
+/** Plan results for one statement. Plans can contain parameter values, so they live in memory only. */
+class PlanState {
+    /** The background snapshot, or the latest refresh of it. */
+    var snapshot: PlanResult? = null
+        internal set
+
+    /** Latest answer per request kind, such as compare. */
+    val responses = HashMap<String, PlanResult>()
+
+    /** Request kinds waiting for an answer. */
+    val pending = HashSet<String>()
+}
+
 /** One process that loaded the agent. */
 class Run(val id: Int, val hello: Hello, val connectedAt: Instant) {
     val groups = LinkedHashMap<String, StatementGroup>()
+    val plans = HashMap<String, PlanState>()
     internal val byCommandId = LinkedHashMap<String, Execution>()
     var dropped: Long = 0
         internal set
@@ -120,7 +139,26 @@ class CaptureStore(@Volatile var limits: CaptureLimits = CaptureLimits()) {
     }
 
     fun endRun(id: Int) {
-        synchronized(lock) { runs.find { it.id == id }?.connected = false }
+        synchronized(lock) {
+            val run = runs.find { it.id == id } ?: return@synchronized
+            run.connected = false
+            // Requests still waiting can't be answered any more.
+            for (state in run.plans.values) {
+                for (kind in state.pending) {
+                    if (kind == RequestKind.SNAPSHOT && state.snapshot != null) continue
+                    val failed = PlanResult.failed(PlanStatus.APP_EXITED, "The app exited before the agent answered.")
+                    if (kind == RequestKind.SNAPSHOT || kind == RequestKind.ENABLE_PLAN_STATS) state.snapshot = state.snapshot ?: failed
+                    else state.responses[kind] = failed
+                }
+                state.pending.clear()
+            }
+        }
+        changed()
+    }
+
+    /** Records that a request was sent, so tabs can show a loading state. */
+    fun markPending(runId: Int, sqlHash: String, kind: String) {
+        synchronized(lock) { runs.find { it.id == runId }?.plans?.getOrPut(sqlHash, ::PlanState)?.pending?.add(kind) }
         changed()
     }
 
@@ -132,6 +170,17 @@ class CaptureStore(@Volatile var limits: CaptureLimits = CaptureLimits()) {
                 is Rows -> run.byCommandId[message.commandId]?.rows = message.rows
                 is Dropped -> run.dropped = message.count
                 is AgentDisabled -> run.disabledReason = message.reason
+                is Snapshot -> {
+                    if (message.sqlHash in run.groups) run.plans.getOrPut(message.sqlHash, ::PlanState).snapshot = message.result
+                }
+                is PlanResponse -> {
+                    val state = run.plans.getOrPut(message.sqlHash, ::PlanState)
+                    state.pending.remove(message.kind)
+                    when (message.kind) {
+                        RequestKind.SNAPSHOT, RequestKind.ENABLE_PLAN_STATS -> state.snapshot = message.result
+                        else -> state.responses[message.kind] = message.result
+                    }
+                }
                 else -> return
             }
         }
@@ -151,6 +200,7 @@ class CaptureStore(@Volatile var limits: CaptureLimits = CaptureLimits()) {
         while (run.groups.size > limits.maxGroupsPerRun) {
             val leastRecent = run.groups.values.minBy { it.lastSeen }
             run.groups.remove(leastRecent.sqlHash)
+            run.plans.remove(leastRecent.sqlHash)
             run.evictedGroups++
         }
     }
@@ -161,7 +211,10 @@ class CaptureStore(@Volatile var limits: CaptureLimits = CaptureLimits()) {
     fun <T> read(block: () -> T): T = synchronized(lock) { block() }
 
     fun clear() {
-        synchronized(lock) { runs.removeAll { !it.connected }; runs.forEach { it.groups.clear(); it.byCommandId.clear() } }
+        synchronized(lock) {
+            runs.removeAll { !it.connected }
+            runs.forEach { it.groups.clear(); it.byCommandId.clear(); it.plans.clear() }
+        }
         changed()
     }
 

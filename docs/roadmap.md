@@ -15,7 +15,7 @@ Gate: builds, unit tests and verifyPlugin pass; Run and Debug checked by hand in
 - Settings page: reveal parameters, allowed hosts, N+1 threshold, maximum groups per run.
 - Integration tests with QueryLab as a child process: SQL and parameters for every scenario, call sites including cold-pool async and transactions, repository frames, row counts, errors, 50 parallel HTTP requests, no side effects, socket loss mid-run, net8.0 and net10.0, a hook path with a space.
 
-## Milestone 2: Plans
+## Milestone 2: Plans (done)
 
 - Plan worker in the agent, one per server and database, one job at a time, with timeouts. Local servers only unless listed in allowed hosts.
 - Plan lookup in a fixed order, with each result labeled: CachedPlan, LastActualPlan, QueryStorePlan, FreshCompile.

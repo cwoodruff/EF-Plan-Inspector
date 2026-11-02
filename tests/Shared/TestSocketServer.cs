@@ -11,6 +11,7 @@ public sealed class TestSocketServer : IDisposable
     private readonly Socket _listener;
     private readonly CancellationTokenSource _stop = new();
     private readonly List<Socket> _clients = new();
+    private readonly List<NetworkStream> _streams = new();
 
     public TestSocketServer(string token, bool acceptToken = true)
     {
@@ -48,6 +49,17 @@ public sealed class TestSocketServer : IDisposable
             Thread.Sleep(20);
         }
         return condition(this);
+    }
+
+    /// <summary>Sends one line to every connected agent.</summary>
+    public void Send(string line)
+    {
+        var bytes = Encoding.UTF8.GetBytes(line + "\n");
+        lock (_streams)
+        {
+            foreach (var stream in _streams)
+                stream.Write(bytes, 0, bytes.Length);
+        }
     }
 
     /// <summary>Closes every agent connection, as if the IDE went away mid-run.</summary>
@@ -103,6 +115,8 @@ public sealed class TestSocketServer : IDisposable
             var welcome = Encoding.UTF8.GetBytes("{\"type\":\"welcome\",\"protocol\":1}\n");
             await stream.WriteAsync(welcome);
             Interlocked.Increment(ref Accepted);
+            lock (_streams)
+                _streams.Add(stream);
             string? line;
             while ((line = await reader.ReadLineAsync()) is not null)
             {

@@ -63,6 +63,22 @@ What they prove, on net8.0 and net10.0:
 - App output and row data match with and without the agent.
 - `Clone()` opens after SqlClient strips the password (SQL authentication).
 
+Plan tests, which run one at a time because they share the plan cache:
+
+- Characterization of facts 9 and 10: SHOWPLAN_XML returns no plan for a parameterized command, and only an EXECUTE PROC stub for a text `sp_executesql`. If SQL Server changes this, these fail.
+- Parameterized, no-parameter and auto-parameterized commands each find their own cached plan.
+- Sniffing: after clearing the plan cache, the cached plan is compiled for `rare` (seek with lookups), the fresh compile for the runtime value `common` scans, and both share a QueryHash.
+- OPTION (RECOMPILE) has no cache row and falls back to Query Store with the right label and note.
+- Every cache row for a statement is returned (two rows from different SET options).
+- LAST_QUERY_PLAN_STATS: the enable request works and the last actual plan has actual rows.
+- DML safety: snapshots, wrapper compiles and showplan on ExecuteUpdate and SaveChanges leave row data unchanged.
+- Abort safety: when showplan is not on, the EXEC never runs; without SHOWPLAN permission the wrapper is refused and changes nothing.
+- Pool safety: after a failed plan job, and after a session left in showplan mode, app queries get rows, not plans.
+- Guards: a non-local host refuses plan work unless allowed; a low-privilege login gets a readable message.
+- Every embedded .sql resource runs against the server.
+
+The low-privilege tests create a login named `efpi_lowpriv_<8 hex>` with a user in EfInspectorTest only, and drop it afterwards.
+
 They read the connection string from `EFINSPECTOR_TEST_SQL`. Any login with rights to create a database will do; the tests always use their own database, `EfInspectorTest`, which they create, seed and may drop. They never touch another database.
 
 ```sh

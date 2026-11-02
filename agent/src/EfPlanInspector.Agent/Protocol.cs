@@ -127,6 +127,136 @@ internal static class Protocol
             w.WriteString("reason", Safe(reason));
         });
 
+    /// <summary>Background plan snapshot for a statement, sent once after its first execution.</summary>
+    public static byte[] Snapshot(string sqlHash, Plans.PlanResult result) =>
+        Line(w =>
+        {
+            w.WriteString("type", "snapshot");
+            w.WriteString("sqlHash", sqlHash);
+            WritePlanResult(w, result);
+        });
+
+    /// <summary>Answer to a plugin request.</summary>
+    public static byte[] Response(long requestId, string kind, string sqlHash, Plans.PlanResult result) =>
+        Line(w =>
+        {
+            w.WriteString("type", "response");
+            w.WriteNumber("requestId", requestId);
+            w.WriteString("kind", kind);
+            w.WriteString("sqlHash", sqlHash);
+            WritePlanResult(w, result);
+        });
+
+    private static void WritePlanResult(Utf8JsonWriter w, Plans.PlanResult r)
+    {
+        w.WriteStartObject("result");
+        w.WriteString("status", r.Status);
+        WriteNullableString(w, "message", r.Message);
+        w.WriteStartArray("notes");
+        foreach (var note in r.Notes)
+            w.WriteStringValue(Safe(note));
+        w.WriteEndArray();
+        if (r.Permissions is { } p)
+        {
+            w.WriteStartObject("permissions");
+            w.WriteBoolean("viewServerPerformanceState", p.ViewServerPerformanceState);
+            w.WriteBoolean("viewServerState", p.ViewServerState);
+            w.WriteBoolean("viewDatabaseState", p.ViewDatabaseState);
+            w.WriteBoolean("showplan", p.Showplan);
+            w.WriteBoolean("alterScopedConfiguration", p.AlterScopedConfiguration);
+            w.WriteBoolean("lastQueryPlanStats", p.LastQueryPlanStats);
+            w.WriteString("productVersion", p.ProductVersion);
+            w.WriteString("database", Safe(p.Database));
+            w.WriteEndObject();
+        }
+        else
+        {
+            w.WriteNull("permissions");
+        }
+        w.WriteStartArray("plans");
+        foreach (var plan in r.Plans)
+        {
+            w.WriteStartObject();
+            w.WriteString("label", plan.Label);
+            WriteNullableString(w, "queryHash", plan.QueryHash);
+            WriteNullableString(w, "queryPlanHash", plan.QueryPlanHash);
+            WriteNullableString(w, "statementText", plan.StatementText);
+            w.WriteString("xml", Safe(plan.Xml));
+            if (plan.Stats is { } s)
+            {
+                w.WriteStartObject("stats");
+                w.WriteNumber("executionCount", s.ExecutionCount);
+                w.WriteNumber("totalWorkerTimeUs", s.TotalWorkerTimeUs);
+                w.WriteNumber("totalElapsedTimeUs", s.TotalElapsedTimeUs);
+                w.WriteNumber("totalLogicalReads", s.TotalLogicalReads);
+                w.WriteNumber("totalLogicalWrites", s.TotalLogicalWrites);
+                w.WriteNumber("totalPhysicalReads", s.TotalPhysicalReads);
+                w.WriteNumber("totalRows", s.TotalRows);
+                w.WriteNumber("lastWorkerTimeUs", s.LastWorkerTimeUs);
+                w.WriteNumber("lastElapsedTimeUs", s.LastElapsedTimeUs);
+                w.WriteNumber("lastLogicalReads", s.LastLogicalReads);
+                w.WriteNumber("lastRows", s.LastRows);
+                w.WriteNumber("minElapsedTimeUs", s.MinElapsedTimeUs);
+                w.WriteNumber("maxElapsedTimeUs", s.MaxElapsedTimeUs);
+                w.WriteString("creationTime", s.CreationTime.ToString("yyyy-MM-ddTHH:mm:ss.fff"));
+                w.WriteString("lastExecutionTime", s.LastExecutionTime.ToString("yyyy-MM-ddTHH:mm:ss.fff"));
+                w.WriteNumber("planGeneration", s.PlanGeneration);
+                if (s.SetOptions is { } options)
+                    w.WriteNumber("setOptions", options);
+                else
+                    w.WriteNull("setOptions");
+                w.WriteEndObject();
+            }
+            else
+            {
+                w.WriteNull("stats");
+            }
+            if (plan.QueryStore is { } q)
+            {
+                w.WriteStartObject("queryStore");
+                w.WriteNumber("queryId", q.QueryId);
+                w.WriteNumber("planId", q.PlanId);
+                w.WriteBoolean("isForced", q.IsForced);
+                w.WriteNumber("forceFailureCount", q.ForceFailureCount);
+                WriteNullableString(w, "lastForceFailureReason", q.LastForceFailureReason);
+                WriteNullableString(w, "planType", q.PlanType);
+                WriteNullableString(w, "firstCompile", q.FirstCompile?.ToString("O"));
+                WriteNullableString(w, "lastExecution", q.LastExecution?.ToString("O"));
+                w.WriteNumber("countCompiles", q.CountCompiles);
+                w.WriteBoolean("isVariant", q.IsVariant);
+                WriteNullableNumber(w, "countExecutions", q.CountExecutions);
+                WriteNullableNumber(w, "avgDurationUs", q.AvgDurationUs);
+                WriteNullableNumber(w, "avgCpuUs", q.AvgCpuUs);
+                WriteNullableNumber(w, "avgLogicalReads", q.AvgLogicalReads);
+                WriteNullableNumber(w, "avgRows", q.AvgRows);
+                w.WriteEndObject();
+            }
+            else
+            {
+                w.WriteNull("queryStore");
+            }
+            w.WriteEndObject();
+        }
+        w.WriteEndArray();
+        w.WriteEndObject();
+    }
+
+    private static void WriteNullableNumber(Utf8JsonWriter w, string name, double? value)
+    {
+        if (value is { } v)
+            w.WriteNumber(name, Math.Round(v, 3));
+        else
+            w.WriteNull(name);
+    }
+
+    private static void WriteNullableNumber(Utf8JsonWriter w, string name, long? value)
+    {
+        if (value is { } v)
+            w.WriteNumber(name, v);
+        else
+            w.WriteNull(name);
+    }
+
     public static string AgentVersion => typeof(Protocol).Assembly.GetName().Version?.ToString(3) ?? "0.0.0";
 
     private static byte[] Line(Action<Utf8JsonWriter> body)
