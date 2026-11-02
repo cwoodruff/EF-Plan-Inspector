@@ -51,6 +51,8 @@ public class LabContext : DbContext
     {
         options.UseSqlServer(_connectionString);
         options.AddInterceptors(new RecompileInterceptor());
+        if (EchoInterceptor.Enabled)
+            options.AddInterceptors(new EchoInterceptor());
         if (_sensitive)
             options.EnableSensitiveDataLogging();
     }

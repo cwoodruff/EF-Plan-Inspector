@@ -76,6 +76,7 @@ internal static class Protocol
                 w.WriteString("file", Safe(f.File));
                 w.WriteNumber("line", f.Line);
                 w.WriteNumber("column", f.Column);
+                w.WriteBoolean("approximate", f.Approximate);
                 w.WriteEndObject();
             }
             w.WriteEndArray();
@@ -98,12 +99,18 @@ internal static class Protocol
             }
         });
 
-    public static byte[] Rows(Guid commandId, int rows) =>
+    /// <summary>
+    /// EF's ReadCount counts calls to Read, including the last one that returns false, so a reader read to
+    /// the end has ReadCount = rows + 1. The reader is already closed at DataReaderDisposing, so the agent
+    /// can't tell whether the app stopped early; rows assumes it didn't.
+    /// </summary>
+    public static byte[] Rows(Guid commandId, int readCount) =>
         Line(w =>
         {
             w.WriteString("type", "rows");
             w.WriteString("commandId", commandId.ToString());
-            w.WriteNumber("rows", rows);
+            w.WriteNumber("rows", Math.Max(readCount - 1, 0));
+            w.WriteNumber("readCount", readCount);
         });
 
     public static byte[] Dropped(long total) =>
@@ -111,6 +118,13 @@ internal static class Protocol
         {
             w.WriteString("type", "dropped");
             w.WriteNumber("count", total);
+        });
+
+    public static byte[] Disabled(string reason) =>
+        Line(w =>
+        {
+            w.WriteString("type", "disabled");
+            w.WriteString("reason", Safe(reason));
         });
 
     public static string AgentVersion => typeof(Protocol).Assembly.GetName().Version?.ToString(3) ?? "0.0.0";

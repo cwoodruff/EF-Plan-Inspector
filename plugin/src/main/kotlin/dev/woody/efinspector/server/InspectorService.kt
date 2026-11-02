@@ -7,13 +7,13 @@ import com.intellij.openapi.diagnostic.thisLogger
 import com.intellij.openapi.project.Project
 import dev.woody.efinspector.model.CaptureStore
 import dev.woody.efinspector.protocol.AgentMessage
+import dev.woody.efinspector.settings.InspectorAppSettings
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import java.nio.file.Files
 import java.nio.file.Path
 import java.util.concurrent.CopyOnWriteArrayList
-import java.util.concurrent.atomic.AtomicLong
 
 /** Owns the socket server and the captured data for one open solution. */
 @Service(Service.Level.PROJECT)
@@ -23,7 +23,8 @@ class InspectorService(private val project: Project, private val scope: Coroutin
     private var server: AgentSocketServer? = null
     private var token: String = SocketPaths.newToken()
     private val statusListeners = CopyOnWriteArrayList<() -> Unit>()
-    private val lastHelloAt = AtomicLong(0)
+    private val launches = ArrayList<Long>()
+    private val hellos = ArrayList<Long>()
 
     @Volatile
     var status: String = "Waiting for a run. Start the app with Run or Debug."
@@ -41,15 +42,19 @@ class InspectorService(private val project: Project, private val scope: Coroutin
         return Endpoint(path, token)
     }
 
-    /** Called by the run patcher. Warns when no agent says hello shortly after a launch. */
+    /** Called by the run patcher. Warns when fewer agents say hello than were launched. */
     fun launchStarted(processDescription: String) {
         val launchedAt = System.currentTimeMillis()
+        synchronized(launches) { launches += launchedAt }
         setStatus("Launched $processDescription. Waiting for the agent.")
         scope.launch {
             delay(HELLO_TIMEOUT_MS)
-            if (lastHelloAt.get() < launchedAt) {
+            val (launched, connected) = synchronized(launches) {
+                launches.count { it >= launchedAt } to hellos.count { it >= launchedAt }
+            }
+            if (connected < launched) {
                 setStatus(
-                    "No agent connected within ${HELLO_TIMEOUT_MS / 1000} seconds of the last launch. " +
+                    "No agent connected within ${HELLO_TIMEOUT_MS / 1000} seconds of launching $processDescription. " +
                         "The app may not use EF Core 8 or later, may target .NET 5 or older, or may be trimmed: " +
                         "trimmed apps disable startup hooks by default (System.StartupHookProvider.IsSupported)."
                 )
@@ -72,7 +77,13 @@ class InspectorService(private val project: Project, private val scope: Coroutin
 
     private inner class Listener : AgentSessionListener {
         override fun sessionStarted(session: AgentSession) {
-            lastHelloAt.set(System.currentTimeMillis())
+            synchronized(launches) {
+                hellos += System.currentTimeMillis()
+                val cutoff = System.currentTimeMillis() - 60_000
+                launches.removeAll { it < cutoff }
+                hellos.removeAll { it < cutoff }
+            }
+            store.limits = InspectorAppSettings.getInstance().limits()
             store.startRun(session.id, session.hello)
             setStatus("Connected: ${session.hello.processName} (pid ${session.hello.pid}, ${session.hello.runtime}).")
         }

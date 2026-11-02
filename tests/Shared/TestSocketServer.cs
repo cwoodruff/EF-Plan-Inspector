@@ -29,6 +29,8 @@ public sealed class TestSocketServer : IDisposable
     public ConcurrentQueue<JsonElement> Messages { get; } = new();
     public ConcurrentQueue<JsonElement> Hellos { get; } = new();
     public int Rejected;
+    public int Accepted;
+    public int Closed;
 
     /// <summary>Lines the server sends to every agent after the welcome.</summary>
     public Func<JsonElement, string?>? OnMessage { get; set; }
@@ -100,6 +102,7 @@ public sealed class TestSocketServer : IDisposable
             }
             var welcome = Encoding.UTF8.GetBytes("{\"type\":\"welcome\",\"protocol\":1}\n");
             await stream.WriteAsync(welcome);
+            Interlocked.Increment(ref Accepted);
             string? line;
             while ((line = await reader.ReadLineAsync()) is not null)
             {
@@ -113,6 +116,10 @@ public sealed class TestSocketServer : IDisposable
         catch
         {
             // Connection dropped.
+        }
+        finally
+        {
+            Interlocked.Increment(ref Closed);
         }
     }
 

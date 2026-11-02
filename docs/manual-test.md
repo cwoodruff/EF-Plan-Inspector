@@ -20,3 +20,13 @@ These need a person clicking through Rider. Run them in the sandbox IDE.
 5. Uncheck "Inject into Run and Debug" and Run again. Expected: the app runs as before and no new rows appear. Check it again afterwards.
 6. Run `QueryLab` with framework net8.0 (needs the ASP.NET Core 8 runtime). Expected: rows appear with `.NET 8` in the status line.
 7. Unit test runner: right-click `FrameTests` in agent/tests/EfPlanInspector.Agent.Tests and choose Run. The agent says hello as soon as it loads, even without EF, so the status line shows whether injection happened. Expected (prediction, not verified): the tests pass and the status line does not change, because Rider's test runner does not start tests through the Run and Debug patch extension. If it shows `Connected: ...` for the test host, note the process name.
+
+## Milestone 1: capture
+
+1. Run QueryLab (net10.0) with arguments `run sync-query n-plus-one repository failing-command`. Expected: four or more rows in the left table for the new run. The `n-plus-one` orders query shows count 20 and the flag `N+1?`. The failing query shows `error`.
+2. Select the `sync-query` row. Expected: the Query tab shows the SQL with highlighting, Rows read 10, one parameter with value `(hidden)`, and a call stack whose first frame is `QueryLab.Scenarios.SyncQuery  Scenarios.cs:<line>`.
+3. Double-click that frame. Expected: Scenarios.cs opens at the `// @line:sync-query` line.
+4. Select the repository row. Expected: the first frame is `QueryLab.Repository.ListAsync` in Repository.cs and the outer caller `QueryLab.Scenarios.RepositoryQuery` is listed below it.
+5. Open Settings > Tools > EF Plan Inspector, check Reveal parameter values, apply, and run again. Expected: the parameter shows `rare`.
+6. Type `Orders` in the filter. Expected: only statements on the Orders table remain.
+7. Run twice more. Expected: the run selector lists all runs; picking an older one shows its statements and stays on it until you pick Latest run.

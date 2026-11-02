@@ -15,6 +15,11 @@
 3. Debug: `workerRunInfo.commandLine` is Rider's debugger worker, a framework-dependent net8.0 app, so the hook would load into it. The plugin still patches that command line (the app inherits the environment), and the agent does nothing at all inside `JetBrains.Debugger.Worker`. `patchDebuggeeCommandLine`, which patches the app directly, is `@ApiStatus.Internal`.
 4. The agent reads the SQL text again at CommandExecuted. Interceptors run after CommandExecuting and can change it, for example to add `OPTION (RECOMPILE)`.
 5. xunit.v3 runs on Microsoft.Testing.Platform, so global.json opts in and the command is `dotnet test --project <path>`.
+6. Row counts: EF's `ReadCount` counts the final `Read` that finds no row (rows + 1 on EF 8 and EF 10, proven by `Row_count_matches_rows_returned`), and the reader is already closed at `DataReaderDisposing`. The agent sends `rows = readCount - 1` and the raw `readCount`.
+7. .NET 8 reports IL offset 0 for async frames in generic types, so `StackFrame` has no file or line. The agent reads the portable PDB for the file and uses the method's first statement as the line, marked `approximate`. .NET 10 reports the real line.
+8. Compiled expression trees (dynamic methods) on the stack throw on `MetadataToken`. The first version disabled the agent inside explicit transactions because of this. They are now skipped.
+9. QueryLab's web mode (`serve`) is net10.0 only, so the net8.0 build runs on the .NET 8 runtime without ASP.NET Core 8, which this machine doesn't have. The concurrency and socket-loss tests run on net10.0.
+10. The agent reports internal failures to the plugin with a `disabled` message before turning itself off, so a silent stop shows up in the tool window.
 
 ## Approach
 

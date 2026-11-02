@@ -1,5 +1,6 @@
 package dev.woody.efinspector
 
+import dev.woody.efinspector.protocol.AgentDisabled
 import dev.woody.efinspector.protocol.CommandMessage
 import dev.woody.efinspector.protocol.Dropped
 import dev.woody.efinspector.protocol.Hello
@@ -51,6 +52,7 @@ class ProtocolTest {
         assertEquals("QueryLab.Scenarios.SyncQuery", frame.method)
         assertEquals("/work/QueryLab/Scenarios.cs", frame.file)
         assertEquals(51, frame.line)
+        assertFalse(frame.approximate)
         assertEquals("CommandExecuting", c.callSiteSource)
         assertNull(c.error)
     }
@@ -77,8 +79,14 @@ class ProtocolTest {
 
     @Test
     fun `reads rows and dropped`() {
-        assertEquals(Rows("4f1c2a7e-0d3b-4c55-9a51-1f2e3d4c5b6a", 37), single("rows.ndjson"))
+        assertEquals(Rows("4f1c2a7e-0d3b-4c55-9a51-1f2e3d4c5b6a", 37, 38), single("rows.ndjson"))
         assertEquals(Dropped(12), single("dropped.ndjson"))
+    }
+
+    @Test
+    fun `reads disabled`() {
+        val disabled = single("disabled.ndjson") as AgentDisabled
+        assertTrue(disabled.reason.startsWith("System.InvalidOperationException"))
     }
 
     @Test

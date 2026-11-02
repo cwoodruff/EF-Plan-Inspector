@@ -140,7 +140,7 @@ public class Scenarios
     public void NPlusOne()
     {
         using var db = NewContext();
-        var customers = db.Customers.OrderBy(c => c.Id).Take(20).ToList();
+        var customers = db.Customers.OrderBy(c => c.Id).Take(20).ToList(); // @line:n-plus-one-customers
         var total = 0;
         foreach (var customer in customers)
         {
@@ -211,8 +211,8 @@ public class Scenarios
     public void NoParameters()
     {
         using var db = NewContext();
-        var expensive = db.Items.Where(i => i.Price > 999m && i.Category == "rare").Select(i => i.Id).ToList(); // @line:no-parameters
-        _out.WriteLine($"no-parameters: {expensive.Count}");
+        var cheap = db.Items.Where(i => i.Price < 5m && i.Category == "rare").Select(i => i.Id).ToList(); // @line:no-parameters
+        _out.WriteLine($"no-parameters: {cheap.Count}");
     }
 
     public void AutoParameterized()

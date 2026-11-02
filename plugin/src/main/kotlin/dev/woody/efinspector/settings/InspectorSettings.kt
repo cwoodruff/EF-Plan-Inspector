@@ -39,6 +39,12 @@ class InspectorAppState : BaseState() {
 @Service(Service.Level.APP)
 @State(name = "EfPlanInspector", storages = [Storage("efPlanInspector.xml")])
 class InspectorAppSettings : SimplePersistentStateComponent<InspectorAppState>(InspectorAppState()) {
+    fun limits() = dev.woody.efinspector.model.CaptureLimits(
+        maxGroupsPerRun = state.maxGroupsPerRun.coerceAtLeast(10),
+        nPlusOneThreshold = state.nPlusOneThreshold.coerceAtLeast(2),
+        nPlusOneWindowMs = state.nPlusOneWindowMs.toLong().coerceAtLeast(1),
+    )
+
     val allowedHostList: List<String>
         get() = state.allowedHosts.orEmpty().split(',', ';').map { it.trim() }.filter { it.isNotEmpty() }
 

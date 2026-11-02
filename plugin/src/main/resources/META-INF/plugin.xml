@@ -13,5 +13,8 @@
         <rider.patchCommandLine implementation="dev.woody.efinspector.run.InspectorPatchCommandLineExtension"/>
         <toolWindow id="EF Plan Inspector" anchor="bottom" icon="AllIcons.Toolwindows.ToolWindowDataView"
                     factoryClass="dev.woody.efinspector.ui.InspectorToolWindowFactory"/>
+        <applicationConfigurable parentId="tools" id="dev.woody.efinspector.settings"
+                                 instance="dev.woody.efinspector.settings.InspectorConfigurable"
+                                 displayName="EF Plan Inspector"/>
     </extensions>
 </idea-plugin>

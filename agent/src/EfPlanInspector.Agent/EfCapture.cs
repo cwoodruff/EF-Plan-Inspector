@@ -288,7 +288,7 @@ internal sealed class EfCapture : IObserver<DiagnosticListener>, IDisposable
     }
 }
 
-internal sealed record RowsMessage(Guid CommandId, int Rows);
+internal sealed record RowsMessage(Guid CommandId, int ReadCount);
 
 /// <summary>Cached reflection reads of properties on types this assembly cannot reference.</summary>
 internal static class Payload

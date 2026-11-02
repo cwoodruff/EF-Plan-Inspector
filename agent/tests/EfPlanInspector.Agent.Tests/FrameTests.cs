@@ -72,6 +72,54 @@ public class FrameTests
         Assert.Contains(frames, f => f.Method == "EfPlanInspector.Agent.Tests.FrameTests.Resolver_cleans_async_frames");
     }
 
+    [Fact]
+    public void Dynamic_methods_on_the_stack_are_skipped_not_fatal()
+    {
+        var resolver = new CallSiteResolver(Path.GetDirectoryName(ThisFile()));
+        var call = System.Linq.Expressions.Expression.Call(
+            System.Linq.Expressions.Expression.Constant(resolver),
+            typeof(CallSiteResolver).GetMethod(nameof(CallSiteResolver.Capture))!);
+        var compiled = System.Linq.Expressions.Expression.Lambda<Func<IReadOnlyList<UserFrame>>>(call).Compile();
+
+        // Twice from the same line: the first walk fills the cache, the second uses it.
+        var runs = new List<IReadOnlyList<UserFrame>>();
+        for (var i = 0; i < 2; i++)
+            runs.Add(compiled());
+        Assert.Contains(runs[0], f => f.Method == "EfPlanInspector.Agent.Tests.FrameTests.Dynamic_methods_on_the_stack_are_skipped_not_fatal");
+        Assert.Equal(runs[0].Select(f => f.Line), runs[1].Select(f => f.Line));
+    }
+
+    [Fact]
+    public void Pdb_gives_the_file_and_first_statement_when_the_offset_is_unknown()
+    {
+        var method = typeof(FrameTests).GetMethod(nameof(PdbTarget), System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static)!;
+        var located = new PdbLocator().Find(method, 0);
+
+        Assert.NotNull(located);
+        Assert.Equal(ThisFile(), located!.File);
+        Assert.True(located.Approximate);
+        Assert.Equal(PdbTargetFirstLine, located.Line);
+    }
+
+    [Fact]
+    public void Pdb_gives_the_exact_line_for_a_known_offset()
+    {
+        var method = typeof(FrameTests).GetMethod(nameof(PdbTarget), System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static)!;
+        var located = new PdbLocator().Find(method, int.MaxValue);
+        Assert.NotNull(located);
+        Assert.False(located!.Approximate);
+        Assert.True(located.Line > PdbTargetFirstLine);
+    }
+
+    private static int PdbTargetFirstLine =>
+        Array.FindIndex(File.ReadAllLines(ThisFile()), l => l.Trim() == "var y = x * 2;") + 1;
+
+    private static int PdbTarget(int x)
+    {
+        var y = x * 2;
+        return y + 1;
+    }
+
     private static IReadOnlyList<UserFrame> CaptureHere(CallSiteResolver resolver) => resolver.Capture();
 
     private static string ThisFile([System.Runtime.CompilerServices.CallerFilePath] string path = "") => path;

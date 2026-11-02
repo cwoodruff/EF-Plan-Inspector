@@ -9,4 +9,7 @@
   <Folder Name="/samples/">
     <Project Path="samples/QueryLab/QueryLab.csproj" />
   </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/EfPlanInspector.IntegrationTests/EfPlanInspector.IntegrationTests.csproj" />
+  </Folder>
 </Solution>

@@ -60,11 +60,11 @@ class SocketServerTest {
             val (channel, reader) = connect(server.socketPath)
             channel.send(hello("secret"))
             assertEquals("""{"type":"welcome","protocol":1}""", reader.readLine())
-            channel.send("""{"type":"rows","commandId":"c1","rows":5}""")
+            channel.send("""{"type":"rows","commandId":"c1","rows":5,"readCount":6}""")
             channel.close()
             assertTrue(recorder.ended.await(5, TimeUnit.SECONDS))
             assertEquals(1, recorder.started.size)
-            assertEquals(listOf<AgentMessage>(Rows("c1", 5)), recorder.messages.toList())
+            assertEquals(listOf<AgentMessage>(Rows("c1", 5, 6)), recorder.messages.toList())
         }
     }
 
@@ -76,6 +76,8 @@ class SocketServerTest {
             channel.send(hello("guess"))
             assertNull(reader.readLine())
             channel.close()
+            val deadline = System.currentTimeMillis() + 5000
+            while (recorder.rejected.isEmpty() && System.currentTimeMillis() < deadline) Thread.sleep(20)
             assertTrue(recorder.started.isEmpty())
             assertEquals(1, recorder.rejected.size)
         }
@@ -90,6 +92,21 @@ class SocketServerTest {
             assertNull(reader.readLine())
             channel.close()
             assertTrue(recorder.started.isEmpty())
+        }
+    }
+
+    @Test
+    fun `a connection that never says hello is closed after the timeout`() {
+        val recorder = Recorder()
+        AgentSocketServer(SocketPaths.newSocketPath(), "secret", recorder, helloTimeoutMs = 300).use { server ->
+            val (channel, reader) = connect(server.socketPath)
+            val started = System.nanoTime()
+            assertNull(reader.readLine())
+            assertTrue(System.nanoTime() - started < 5_000_000_000L)
+            channel.close()
+            val deadline = System.currentTimeMillis() + 5000
+            while (recorder.rejected.isEmpty() && System.currentTimeMillis() < deadline) Thread.sleep(20)
+            assertEquals(1, recorder.rejected.size)
         }
     }
 

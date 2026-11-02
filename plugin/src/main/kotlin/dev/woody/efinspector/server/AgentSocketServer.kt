@@ -19,6 +19,7 @@ import java.nio.file.attribute.PosixFilePermissions
 import java.security.MessageDigest
 import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.atomic.AtomicInteger
+import kotlin.concurrent.schedule
 
 /** One connected agent, which is one run of the user's app. */
 class AgentSession internal constructor(
@@ -63,6 +64,7 @@ class AgentSocketServer(
     val socketPath: String,
     private val token: String,
     private val listener: AgentSessionListener,
+    private val helloTimeoutMs: Long = 10_000,
 ) : Closeable {
     private val server: ServerSocketChannel
     private val sessions = CopyOnWriteArrayList<AgentSession>()
@@ -96,10 +98,14 @@ class AgentSocketServer(
 
     private fun serve(channel: SocketChannel) {
         val reader = BufferedReader(InputStreamReader(Channels.newInputStream(channel), StandardCharsets.UTF_8), 64 * 1024)
+        // A connection that never says hello must not hold a thread forever.
+        val watchdog = helloTimer.schedule(helloTimeoutMs) { runCatching { channel.close() } }
         val hello = try {
             reader.readLine()?.let { Protocol.parse(it) } as? Hello
         } catch (_: Exception) {
             null
+        } finally {
+            watchdog.cancel()
         }
         if (hello == null || !tokenMatches(hello.token)) {
             listener.connectionRejected(if (hello == null) "The agent did not send a valid hello." else "The agent sent a wrong token.")
@@ -129,6 +135,10 @@ class AgentSocketServer(
             sessions -= session
             listener.sessionEnded(session)
         }
+    }
+
+    private companion object {
+        val helloTimer = java.util.Timer("EF Plan Inspector hello timeout", true)
     }
 
     private fun tokenMatches(candidate: String): Boolean =

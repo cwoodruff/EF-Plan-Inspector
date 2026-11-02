@@ -165,7 +165,7 @@ internal sealed class InspectorAgent : IDisposable
     private byte[]? Serialize(object item) => item switch
     {
         CapturedCommand command => Protocol.Command(command, command.LogParameterValues || _config.RevealParameters),
-        RowsMessage rows => Protocol.Rows(rows.CommandId, rows.Rows),
+        RowsMessage rows => Protocol.Rows(rows.CommandId, rows.ReadCount),
         byte[] raw => raw,
         _ => null,
     };
@@ -235,14 +235,25 @@ internal sealed class InspectorAgent : IDisposable
         }
     }
 
-    private void Fail(Exception? ex) => Fail(ex, ex?.GetType().Name + ": " + ex?.Message);
+    private void Fail(Exception? ex) => Fail(ex, Describe(ex));
 
     private void Fail(Exception? ex, string reason)
     {
         if (_state == AgentState.Disabled)
             return;
+        var wasRunning = _state == AgentState.Running;
         _state = AgentState.Disabled;
         DisabledReason = reason;
+        try
+        {
+            // An internal failure is worth telling the plugin about; a broken connection has no one to tell.
+            if (wasRunning && ex is not null && ex is not IOException && ex is not SocketException)
+                Write(Protocol.Disabled(reason));
+        }
+        catch
+        {
+            // The connection may already be gone.
+        }
         try
         {
             _capture.Dispose();
@@ -257,6 +268,18 @@ internal sealed class InspectorAgent : IDisposable
     }
 
     public void Dispose() => Fail(null, "Disposed.");
+
+    /// <summary>Exception type, message and the agent method it came from. Never includes parameter values.</summary>
+    private static string Describe(Exception? ex)
+    {
+        if (ex is null)
+            return "Unknown failure.";
+        var origin = new System.Diagnostics.StackTrace(ex, false).GetFrames()
+            .Select(f => f.GetMethod())
+            .FirstOrDefault(m => m?.DeclaringType?.Namespace?.StartsWith("EfPlanInspector", StringComparison.Ordinal) == true);
+        var where = origin is null ? "" : $" in {origin.DeclaringType!.Name}.{origin.Name}";
+        return $"{ex.GetType().FullName}: {ex.Message}{where}";
+    }
 }
 
 /// <summary>Reads one newline-terminated line as raw bytes. Returns null at end of stream.</summary>

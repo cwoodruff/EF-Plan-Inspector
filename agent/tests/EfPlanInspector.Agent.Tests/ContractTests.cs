@@ -45,8 +45,9 @@ public class ContractTests
             };
             return Protocol.Command(command, revealValues: false);
         },
-        ["rows.ndjson"] = () => Protocol.Rows(Guid.Parse("4f1c2a7e-0d3b-4c55-9a51-1f2e3d4c5b6a"), 37),
+        ["rows.ndjson"] = () => Protocol.Rows(Guid.Parse("4f1c2a7e-0d3b-4c55-9a51-1f2e3d4c5b6a"), 38),
         ["dropped.ndjson"] = () => Protocol.Dropped(12),
+        ["disabled.ndjson"] = () => Protocol.Disabled("System.InvalidOperationException: Operation is not valid in CallSiteResolver.Capture"),
     };
 
     [Theory]

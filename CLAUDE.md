@@ -28,6 +28,16 @@ cd plugin
 
 `./gradlew` downloads JDK 25 itself (gradle-jvm-wrapper); no system JDK is needed.
 
+Integration tests need `EFINSPECTOR_TEST_SQL`. On this machine it lives in `~/.efinspector-test.env` (mode 600, outside the repo); never copy the password into the repo:
+
+```sh
+source ~/.efinspector-test.env
+dotnet test --project tests/EfPlanInspector.IntegrationTests
+dotnet test --project tests/EfPlanInspector.IntegrationTests --filter-class "*CaptureTests"
+```
+
+Without the variable every integration test skips with a message, and a milestone gate can't pass on skips.
+
 QueryLab needs `EFINSPECTOR_TEST_SQL` (any SQL Server connection string; the database is always forced to `EfInspectorTest`):
 
 ```sh

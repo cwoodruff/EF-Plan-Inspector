@@ -5,7 +5,7 @@ using System.Text.RegularExpressions;
 
 namespace EfPlanInspector.Agent;
 
-internal sealed record UserFrame(string Method, string File, int Line, int Column);
+internal sealed record UserFrame(string Method, string File, int Line, int Column, bool Approximate = false);
 
 /// <summary>
 /// Finds the user's frames on the current stack. The cheap walk without file info runs on every call;
@@ -18,6 +18,7 @@ internal sealed class CallSiteResolver
     private readonly string? _projectRoot;
     private readonly ConcurrentDictionary<FrameKey, UserFrame?> _cache = new();
     private readonly Assembly _ownAssembly = typeof(CallSiteResolver).Assembly;
+    private readonly PdbLocator _pdbs = new();
 
     public CallSiteResolver(string? projectRoot)
     {
@@ -31,10 +32,9 @@ internal sealed class CallSiteResolver
         var result = new List<UserFrame>();
         foreach (var frame in fast)
         {
-            var method = frame.GetMethod();
-            if (method is null || method.Module.Assembly == _ownAssembly)
+            if (!TryKey(frame, out var key))
                 continue;
-            if (!_cache.TryGetValue(new FrameKey(method.Module, method.MetadataToken, frame.GetILOffset()), out var known))
+            if (!_cache.TryGetValue(key, out var known))
                 return CaptureSlow();
             if (known is not null)
                 result.Add(known);
@@ -50,27 +50,54 @@ internal sealed class CallSiteResolver
         var result = new List<UserFrame>();
         foreach (var frame in new StackTrace(2, true).GetFrames())
         {
-            var method = frame.GetMethod();
-            if (method is null || method.Module.Assembly == _ownAssembly)
+            if (!TryKey(frame, out var key))
                 continue;
-            var key = new FrameKey(method.Module, method.MetadataToken, frame.GetILOffset());
-            var info = _cache.GetOrAdd(key, _ => Describe(method, frame));
+            var info = _cache.GetOrAdd(key, _ => Describe(frame.GetMethod()!, frame));
             if (info is not null)
                 result.Add(info);
         }
         return result;
     }
 
+    /// <summary>
+    /// Dynamic methods (compiled expression trees) have no declaring type and throw on MetadataToken;
+    /// they are never user code, so they are skipped along with the agent's own frames.
+    /// </summary>
+    private bool TryKey(StackFrame frame, out FrameKey key)
+    {
+        key = default;
+        var method = frame.GetMethod();
+        if (method?.DeclaringType is null)
+            return false;
+        try
+        {
+            var module = method.Module;
+            if (module.Assembly == _ownAssembly)
+                return false;
+            key = new FrameKey(module, method.MetadataToken, frame.GetILOffset());
+            return true;
+        }
+        catch (InvalidOperationException)
+        {
+            return false;
+        }
+    }
+
     private UserFrame? Describe(MethodBase method, StackFrame frame)
     {
+        var name = FrameNames.Clean(method.DeclaringType?.FullName, method.Name);
         var file = frame.GetFileName();
-        if (file is null || !IsUserFile(file, _projectRoot))
+        if (file is not null)
+        {
+            return IsUserFile(file, _projectRoot)
+                ? new UserFrame(name, file, frame.GetFileLineNumber(), frame.GetFileColumnNumber())
+                : null;
+        }
+
+        var located = _pdbs.Find(method, frame.GetILOffset());
+        if (located is null || !IsUserFile(located.File, _projectRoot))
             return null;
-        return new UserFrame(
-            FrameNames.Clean(method.DeclaringType?.FullName, method.Name),
-            file,
-            frame.GetFileLineNumber(),
-            frame.GetFileColumnNumber());
+        return new UserFrame(name, located.File, located.Line, located.Column, located.Approximate);
     }
 
     internal static string? NormalizeRoot(string? root)

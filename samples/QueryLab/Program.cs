@@ -1,9 +1,14 @@
+#if NET10_0_OR_GREATER
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting.Server;
 using Microsoft.AspNetCore.Hosting.Server.Features;
-using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
+using Microsoft.AspNetCore.Hosting;
+using Microsoft.Extensions.Hosting;
+using Microsoft.AspNetCore.Http;
+#endif
+using Microsoft.EntityFrameworkCore;
 
 namespace QueryLab;
 
@@ -55,14 +60,20 @@ public static class Program
                     await scenarios.RunAsync(name);
                 return 0;
             case "serve":
+#if NET10_0_OR_GREATER
                 await Serve(rest, sensitive);
                 return 0;
+#else
+                Console.Error.WriteLine("serve needs the net10.0 build.");
+                return 2;
+#endif
             default:
                 Console.Error.WriteLine(Usage);
                 return 2;
         }
     }
 
+#if NET10_0_OR_GREATER
     private static async Task Serve(string[] args, bool sensitive)
     {
         var builder = WebApplication.CreateBuilder();
@@ -91,4 +102,5 @@ public static class Program
         Console.WriteLine("listening: " + address);
         await app.WaitForShutdownAsync();
     }
+#endif
 }

@@ -34,8 +34,10 @@ object Protocol {
             "rows" -> Rows(
                 commandId = obj.str("commandId") ?: throw ProtocolException("rows without commandId"),
                 rows = obj.int("rows") ?: 0,
+                readCount = obj.int("readCount") ?: 0,
             )
             "dropped" -> Dropped(count = obj.long("count") ?: 0)
+            "disabled" -> AgentDisabled(reason = obj.str("reason").orEmpty())
             null -> throw ProtocolException("Message has no type.")
             else -> UnknownMessage(type, obj)
         }
@@ -85,6 +87,7 @@ object Protocol {
                 file = f.str("file").orEmpty(),
                 line = f.int("line") ?: 0,
                 column = f.int("column") ?: 0,
+                approximate = f.bool("approximate") ?: false,
             )
         },
         callSiteSource = obj.str("callSiteSource").orEmpty(),
@@ -135,7 +138,8 @@ data class CommandParameter(
     val value: String?,
 )
 
-data class SourceFrame(val method: String, val file: String, val line: Int, val column: Int)
+/** [approximate] means the runtime gave no line for this frame and the line is the method's first statement. */
+data class SourceFrame(val method: String, val file: String, val line: Int, val column: Int, val approximate: Boolean = false)
 
 data class CommandError(val type: String, val message: String, val number: Int?)
 
@@ -162,7 +166,11 @@ data class CommandMessage(
     val error: CommandError?,
 ) : AgentMessage
 
-data class Rows(val commandId: String, val rows: Int) : AgentMessage
+/** [rows] is EF's ReadCount minus the final read that found no row; [readCount] is EF's raw value. */
+data class Rows(val commandId: String, val rows: Int, val readCount: Int) : AgentMessage
+
+/** The agent hit an internal failure and turned itself off. The app keeps running. */
+data class AgentDisabled(val reason: String) : AgentMessage
 
 data class Dropped(val count: Long) : AgentMessage
 
