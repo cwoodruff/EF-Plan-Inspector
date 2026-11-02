@@ -20,6 +20,7 @@ public static class Program
           QueryLab seed [--force]          create and seed the EfInspectorTest database
           QueryLab run <scenario>... [--sensitive]
           QueryLab serve [--urls <url>] [--sensitive]
+          QueryLab bench [count]           time a loop of one simple query
           QueryLab list
 
         The connection string comes from EFINSPECTOR_TEST_SQL. The database is always EfInspectorTest.
@@ -58,6 +59,9 @@ public static class Program
                 var scenarios = new Scenarios(sensitive, Console.Out);
                 foreach (var name in rest.Skip(1))
                     await scenarios.RunAsync(name);
+                return 0;
+            case "bench":
+                await Bench.RunAsync(rest.Length > 1 ? int.Parse(rest[1]) : 5000, Console.Out);
                 return 0;
             case "serve":
 #if NET10_0_OR_GREATER

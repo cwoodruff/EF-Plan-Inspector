@@ -35,4 +35,6 @@ The status line warns you when no agent connects within five seconds of a launch
 
 Each row on the left is one exact SQL text. Select it to see its executions in the Query tab on the right. Double-click a frame in the C# call stack to jump to the line. Rows flagged `N+1?` ran many times in a short window, which usually means a query inside a loop.
 
+The Plan tab shows the plan SQL Server used, labeled with where it came from. Findings lists what that plan shows, each with the values that prove it; Compare puts it beside a fresh compile for the latest parameter values, which is how parameter sniffing shows up. Stats, History and Tables add plan cache numbers, Query Store history, and indexes and statistics. See [plugin.md](plugin.md) for each tab.
+
 Settings > Tools > EF Plan Inspector has the privacy setting, allowed hosts, the N+1 threshold and the statement limit. See [plugin.md](plugin.md).

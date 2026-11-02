@@ -30,7 +30,7 @@ Set by the plugin. You only set these yourself when running the agent outside Ri
 | `EFINSPECTOR_TOKEN` | Secret the agent sends in `hello`. Required. |
 | `EFINSPECTOR_PROJECT_ROOT` | Solution folder. Frames under it count as user code. |
 | `EFINSPECTOR_REVEAL_PARAMS` | `1` or `true` sends real parameter values. Default off. |
-| `EFINSPECTOR_ALLOWED_HOSTS` | Comma or semicolon separated SQL Server hosts that plan features may contact besides the local machine. Read now, used from milestone 2. |
+| `EFINSPECTOR_ALLOWED_HOSTS` | Comma or semicolon separated SQL Server hosts that plan features may contact besides the local machine. |
 
 ## Capture
 

@@ -11,6 +11,8 @@
 
 xUnit v3 runs on Microsoft.Testing.Platform. `global.json` opts in, so `dotnet test` takes `--project`.
 
+Overhead (`OverheadTests`): a loop of 5,000 simple queries with and without the agent on both runtimes; fails only above 5 ms per query. Results are in [overhead.md](overhead.md).
+
 ## Running one test
 
 ```sh

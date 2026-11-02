@@ -21,9 +21,11 @@ dotnet run --project samples/QueryLab -f net10.0 -- list
 dotnet run --project samples/QueryLab -f net10.0 -- seed [--force]
 dotnet run --project samples/QueryLab -f net10.0 -- run <scenario> [<scenario> ...] [--sensitive]
 dotnet run --project samples/QueryLab -f net10.0 -- serve [--urls http://127.0.0.1:5080] [--sensitive]
+dotnet run --project samples/QueryLab -f net10.0 -- bench [count]
 ```
 
 - `--sensitive` turns on `EnableSensitiveDataLogging`, which makes EF report LogParameterValues as true.
+- `bench` times a loop of one simple query, sync then async, and prints milliseconds per query. The overhead test uses it.
 - `serve` defaults to a random free port on 127.0.0.1 and prints `listening: <url>`.
 - Exit code 3 means `EFINSPECTOR_TEST_SQL` is not set; 2 means the arguments were not understood.
 

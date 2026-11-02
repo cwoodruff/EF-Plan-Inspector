@@ -45,6 +45,13 @@ dotnet run --project samples/QueryLab -f net10.0 -- seed
 dotnet run --project samples/QueryLab -f net10.0 -- run sync-query
 ```
 
+## Where things are
+
+- Agent capture: `agent/src/EfPlanInspector.Agent/` (`EfCapture`, `CallSites`, `PdbLocator`, `InspectorAgent`, `Protocol`).
+- Agent plan work: `Plans/` (`PlanService` dispatches requests to one `PlanWorker` per server and database; `PlanResolver` is the lookup order; `FreshCompiler` the temp-procedure wrapper; `Diagnosis` has history, tables and replay; `ReadOnlyClassifier` guards replay). T-SQL is in `Sql/*.sql`.
+- Plugin: `server/` (socket server, project service), `model/CaptureStore` (runs, groups, plan states), `ui/` (tool window and tabs; `ui/plan/` has the plan tabs and the JCEF view), `findings/` (rules over plan XML).
+- Integration tests use `LabRun` (one QueryLab process per scenario) and `LabServer` (serve mode, with `Request` to talk to the agent). Tests that touch the plan cache or row data are in the `Database state` collection, which runs alone.
+
 ## Rules that are easy to break
 
 - The agent targets net6.0 and references only the shared framework. No NuGet packages; read EF payloads and SqlClient types through cached reflection (`Payload.Get`). ADO.NET base types (`DbCommand`, `DbParameter`) are fine to use directly.

@@ -19,6 +19,7 @@
 - [Testing](testing.md): test suites, single tests, fixtures and the SQL Server integration setup.
 - [QueryLab](querylab.md): the sample app and its scenarios.
 - [Manual checks](manual-test.md): steps only a person can run in Rider.
+- [Overhead](overhead.md): what the agent costs per query, and how it was measured.
 
 ## Project
 

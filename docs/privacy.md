@@ -15,7 +15,7 @@ Real values are sent only when one of these is true:
 - EF Core's `LogParameterValues` is true for that command, which means the app called `EnableSensitiveDataLogging()`.
 - `EFINSPECTOR_REVEAL_PARAMS=1` is set for the launch (the Reveal parameter values setting, off by default).
 
-The agent can see real values in memory either way, because it reads them from the `DbCommand`. It never writes them to a file or a log. From milestone 2 it keeps them in memory for plan work against your database.
+The agent can see real values in memory either way, because it reads them from the `DbCommand`. It never writes them to a file or a log. It keeps the latest values per statement in memory for plan work (fresh compiles and replays) against your database.
 
 ## Things that can still contain values
 

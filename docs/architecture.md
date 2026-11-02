@@ -17,7 +17,7 @@ EF Plan Inspector has two parts, kept deliberately simple.
 
 ## Agent
 
-A .NET assembly loaded into the user's app by `DOTNET_STARTUP_HOOKS`. It captures EF Core commands and, in later milestones, does all SQL Server work for plans. It targets net6.0 and uses only the shared framework, so it loads into any app on .NET 6 or later. Details: [agent.md](agent.md).
+A .NET assembly loaded into the user's app by `DOTNET_STARTUP_HOOKS`. It captures EF Core commands and does all SQL Server work for plans. It targets net6.0 and uses only the shared framework, so it loads into any app on .NET 6 or later. Details: [agent.md](agent.md).
 
 ## Plugin
 
