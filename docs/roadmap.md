@@ -30,7 +30,7 @@ Gate: builds, unit tests and verifyPlugin pass; Run and Debug checked by hand in
 - Replay for an actual plan: explicit request only, read-only commands only.
 - Safety tests: DML never runs during plan work, showplan failures abort before any EXEC.
 
-## Milestone 4: Finish
+## Milestone 4: Finish (done)
 
 README with install and use, overhead report, manual test steps, third-party notices, and a distributable zip from `./gradlew buildPlugin`. Gate: a clean clone builds and passes all tests from the documented commands.
 
