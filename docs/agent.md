@@ -82,6 +82,13 @@ Lookup order, each result labeled with what it is:
 
 Fresh compile: the command becomes `CREATE PROCEDURE #efpi_<guid> @p type, ... AS <sql>`, called under SET SHOWPLAN_XML ON as an RPC with typed parameters, or, if that returns no plan, as `EXEC` with literal values. Showplan must be confirmed on (a probe returns a plan document instead of a value) before the call; otherwise nothing runs. Showplan is turned off and the procedure dropped in `finally`. If that cleanup fails, the agent clears the connection pool, so no app query can get a session left in showplan mode.
 
+User requests, answered only while the app runs:
+
+- `compare`: the plan the app used plus a fresh compile for the latest runtime values.
+- `history`: Query Store plans over time for the query hash, with forcing, hints and PSP variants.
+- `tables`: for each user table in the plan's current database, indexes with usage counts, statistics with age and modification counters, and the row count.
+- `replay`: the command runs again with its latest values under SET STATISTICS XML ON. The read-only classifier must agree first: the command's EF source is a LINQ query, the text is a single statement starting with SELECT or WITH, and it has no INTO, INSERT, UPDATE, DELETE, MERGE, EXEC or DDL keyword outside strings, quoted identifiers and comments. Anything unclear, such as an unterminated string, is refused. Data result sets are skipped with NextResult and never read.
+
 Permissions are read first. Missing VIEW SERVER PERFORMANCE STATE or VIEW SERVER STATE, VIEW DATABASE STATE or SHOWPLAN each produce a sentence saying what is missing and what it costs. LAST_QUERY_PLAN_STATS is only turned on when the user confirms it in the plugin.
 
 ## Failure

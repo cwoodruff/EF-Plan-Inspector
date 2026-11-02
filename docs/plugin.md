@@ -45,6 +45,16 @@ Only the suspending overloads of the extension are overridden. The deprecated on
 
 Plan tab: the plan from the background snapshot, drawn with html-query-plan in JCEF. A picker lists every plan found, with its label and statement; a line under it says what the label means. Notes explain gaps, such as OPTION (RECOMPILE) or LAST_QUERY_PLAN_STATS being off. Refresh reads the plans again (only while the app runs). Open XML shows the plan in an in-memory editor tab. Save .sqlplan warns that plans can contain parameter values before it asks where to save. Without JCEF the plan shows as XML text. The page loads nothing from outside, can't navigate or open windows, and follows the IDE's light or dark theme.
 
+Compare tab: Compile for the latest values asks the agent for a fresh compile with the latest captured values and shows it beside the plan the app used, with the values each was compiled for and whether their QueryPlanHash, the plan shape, is the same. Only while the app runs.
+
+Findings tab: rules over the plan XML, parsed in Kotlin with DTDs refused. It picks the plan with the most evidence (replay, then last actual, cached, Query Store, fresh compile); a picker chooses another. Rules: compiled value against runtime value (with row estimate against actual when both exist); every plan warning, including spills, plan-affecting converts, missing join predicates and columns without statistics; missing index suggestions, marked as not a recommendation; a memory grant of at least 1 MB with at most a quarter used; operators whose rows are off from the estimate by 10x or more; optimizer timeouts; and OPTION (RECOMPILE) or a missing cache row, explaining why stats are absent. Each finding lists the values that prove it.
+
+History tab: Query Store plans for the statement's query hash, with forced status, executions and averages, runtime stats by interval, Query Store hints and Parameter Sensitive Plan variants. Read automatically the first time you open it while the app runs.
+
+Tables tab: for each table in the plan, its row count, indexes (type, key and included columns, uniqueness, seeks, scans, lookups, updates) and statistics (last updated, rows, rows sampled, modifications since the update). Read automatically like History.
+
+Replay: the Plan tab's Replay for actual plan button asks for confirmation, then has the agent run the query again for an actual plan, which joins the plan list as `ActualReplay`. It is disabled for anything but LINQ queries and after the app exits, and the agent refuses anything that might write.
+
 Stats tab: for each plan cache row, executions, elapsed and CPU times, reads, writes and rows, compile and last execution times, plan generation, and the set options decoded from `set_options`. For a Query Store plan it shows Query Store averages. Below are the login's permissions and, when LAST_QUERY_PLAN_STATS is off, a button that turns it on after a confirmation that explains the cost.
 
 Every tab has an empty state (no selection), a loading state (waiting for the agent), an error state (permission or SQL errors in plain words) and an unsupported state (not SQL Server, or a host that isn't allowed).

@@ -100,12 +100,87 @@ data class Permissions(
     val canReadPlanCache: Boolean get() = viewServerPerformanceState || viewServerState
 }
 
+data class HistoryPlan(
+    val planId: Long,
+    val queryId: Long,
+    val queryPlanHash: String?,
+    val isForced: Boolean,
+    val forceFailureCount: Long,
+    val lastForceFailureReason: String?,
+    val forcingType: String?,
+    val firstCompile: String?,
+    val lastExecution: String?,
+    val countCompiles: Long,
+    val isVariant: Boolean,
+    val countExecutions: Long?,
+    val avgDurationUs: Double?,
+    val avgCpuUs: Double?,
+    val avgLogicalReads: Double?,
+    val avgRows: Double?,
+)
+
+data class HistoryInterval(val planId: Long, val start: String, val end: String, val executions: Long, val avgDurationUs: Double?, val avgLogicalReads: Double?)
+
+data class QueryHint(val queryId: Long, val text: String, val failureCount: Long, val lastFailureReason: String?, val source: String?)
+
+data class QueryVariant(val variantQueryId: Long, val parentQueryId: Long, val dispatcherPlanId: Long)
+
+data class History(
+    val queryHash: String,
+    val state: String?,
+    val desiredState: String?,
+    val captureMode: String?,
+    val plans: List<HistoryPlan>,
+    val intervals: List<HistoryInterval>,
+    val hints: List<QueryHint>,
+    val variants: List<QueryVariant>,
+)
+
+data class IndexInfo(
+    val indexId: Int,
+    val name: String?,
+    val type: String,
+    val isUnique: Boolean,
+    val isPrimaryKey: Boolean,
+    val filter: String?,
+    val keyColumns: String?,
+    val includedColumns: String?,
+    val seeks: Long?,
+    val scans: Long?,
+    val lookups: Long?,
+    val updates: Long?,
+)
+
+data class StatisticsInfo(
+    val statsId: Int,
+    val name: String,
+    val autoCreated: Boolean,
+    val userCreated: Boolean,
+    val lastUpdated: String?,
+    val rows: Long?,
+    val rowsSampled: Long?,
+    val modificationCounter: Long?,
+    val steps: Int?,
+)
+
+data class TableInfo(
+    val database: String,
+    val schema: String,
+    val name: String,
+    val rowCount: Long?,
+    val error: String?,
+    val indexes: List<IndexInfo>,
+    val statistics: List<StatisticsInfo>,
+)
+
 data class PlanResult(
     val status: String,
     val message: String?,
     val notes: List<String>,
     val permissions: Permissions?,
     val plans: List<PlanEntry>,
+    val history: History? = null,
+    val tables: List<TableInfo>? = null,
 ) {
     companion object {
         fun failed(status: String, message: String) = PlanResult(status, message, emptyList(), null, emptyList())
@@ -123,6 +198,9 @@ object RequestKind {
     const val SNAPSHOT = "snapshot"
     const val ENABLE_PLAN_STATS = "enablePlanStats"
     const val COMPARE = "compare"
+    const val HISTORY = "history"
+    const val TABLES = "tables"
+    const val REPLAY = "replay"
 }
 
 object PlanProtocol {
@@ -180,7 +258,15 @@ object PlanProtocol {
                             setOptions = s.int("setOptions"),
                         )
                     },
-                    queryStore = (e["queryStore"] as? JsonObject)?.let { q ->
+                    queryStore = (e["queryStore"] as? JsonObject)?.let { q -> parseQueryStore(q) },
+                )
+            },
+            history = (obj["history"] as? JsonObject)?.let(::parseHistory),
+            tables = (obj["tables"] as? kotlinx.serialization.json.JsonArray)?.map { parseTable(it as JsonObject) },
+        )
+    }
+
+    private fun parseQueryStore(q: JsonObject) =
                         QueryStoreInfo(
                             queryId = q.long("queryId") ?: 0,
                             planId = q.long("planId") ?: 0,
@@ -198,11 +284,86 @@ object PlanProtocol {
                             avgLogicalReads = q.double("avgLogicalReads"),
                             avgRows = q.double("avgRows"),
                         )
-                    },
-                )
-            },
-        )
-    }
+
+    private fun parseHistory(h: JsonObject) = History(
+        queryHash = h.str("queryHash").orEmpty(),
+        state = h.str("state"),
+        desiredState = h.str("desiredState"),
+        captureMode = h.str("captureMode"),
+        plans = h.array("plans").map { e ->
+            val p = e as JsonObject
+            HistoryPlan(
+                planId = p.long("planId") ?: 0,
+                queryId = p.long("queryId") ?: 0,
+                queryPlanHash = p.str("queryPlanHash"),
+                isForced = p.bool("isForced") ?: false,
+                forceFailureCount = p.long("forceFailureCount") ?: 0,
+                lastForceFailureReason = p.str("lastForceFailureReason"),
+                forcingType = p.str("forcingType"),
+                firstCompile = p.str("firstCompile"),
+                lastExecution = p.str("lastExecution"),
+                countCompiles = p.long("countCompiles") ?: 0,
+                isVariant = p.bool("isVariant") ?: false,
+                countExecutions = p.long("countExecutions"),
+                avgDurationUs = p.double("avgDurationUs"),
+                avgCpuUs = p.double("avgCpuUs"),
+                avgLogicalReads = p.double("avgLogicalReads"),
+                avgRows = p.double("avgRows"),
+            )
+        },
+        intervals = h.array("intervals").map { e ->
+            val i = e as JsonObject
+            HistoryInterval(i.long("planId") ?: 0, i.str("start").orEmpty(), i.str("end").orEmpty(), i.long("executions") ?: 0,
+                i.double("avgDurationUs"), i.double("avgLogicalReads"))
+        },
+        hints = h.array("hints").map { e ->
+            val x = e as JsonObject
+            QueryHint(x.long("queryId") ?: 0, x.str("text").orEmpty(), x.long("failureCount") ?: 0, x.str("lastFailureReason"), x.str("source"))
+        },
+        variants = h.array("variants").map { e ->
+            val v = e as JsonObject
+            QueryVariant(v.long("variantQueryId") ?: 0, v.long("parentQueryId") ?: 0, v.long("dispatcherPlanId") ?: 0)
+        },
+    )
+
+    private fun parseTable(t: JsonObject) = TableInfo(
+        database = t.str("database").orEmpty(),
+        schema = t.str("schema").orEmpty(),
+        name = t.str("name").orEmpty(),
+        rowCount = t.long("rowCount"),
+        error = t.str("error"),
+        indexes = t.array("indexes").map { e ->
+            val i = e as JsonObject
+            IndexInfo(
+                indexId = i.int("indexId") ?: 0,
+                name = i.str("name"),
+                type = i.str("type").orEmpty(),
+                isUnique = i.bool("isUnique") ?: false,
+                isPrimaryKey = i.bool("isPrimaryKey") ?: false,
+                filter = i.str("filter"),
+                keyColumns = i.str("keyColumns"),
+                includedColumns = i.str("includedColumns"),
+                seeks = i.long("seeks"),
+                scans = i.long("scans"),
+                lookups = i.long("lookups"),
+                updates = i.long("updates"),
+            )
+        },
+        statistics = t.array("statistics").map { e ->
+            val s = e as JsonObject
+            StatisticsInfo(
+                statsId = s.int("statsId") ?: 0,
+                name = s.str("name").orEmpty(),
+                autoCreated = s.bool("autoCreated") ?: false,
+                userCreated = s.bool("userCreated") ?: false,
+                lastUpdated = s.str("lastUpdated"),
+                rows = s.long("rows"),
+                rowsSampled = s.long("rowsSampled"),
+                modificationCounter = s.long("modificationCounter"),
+                steps = s.int("steps"),
+            )
+        },
+    )
 }
 
 /** Decodes sys.dm_exec_plan_attributes set_options bits into names. */

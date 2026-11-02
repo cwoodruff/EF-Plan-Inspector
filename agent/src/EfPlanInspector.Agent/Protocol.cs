@@ -238,7 +238,138 @@ internal static class Protocol
             w.WriteEndObject();
         }
         w.WriteEndArray();
+        WriteHistory(w, r.History);
+        WriteTables(w, r.Tables);
         w.WriteEndObject();
+    }
+
+    private static void WriteHistory(Utf8JsonWriter w, Plans.History? h)
+    {
+        if (h is null)
+        {
+            w.WriteNull("history");
+            return;
+        }
+        w.WriteStartObject("history");
+        w.WriteString("queryHash", h.QueryHash);
+        WriteNullableString(w, "state", h.State);
+        WriteNullableString(w, "desiredState", h.DesiredState);
+        WriteNullableString(w, "captureMode", h.CaptureMode);
+        w.WriteStartArray("plans");
+        foreach (var p in h.Plans)
+        {
+            w.WriteStartObject();
+            w.WriteNumber("planId", p.PlanId);
+            w.WriteNumber("queryId", p.QueryId);
+            WriteNullableString(w, "queryPlanHash", p.QueryPlanHash);
+            w.WriteBoolean("isForced", p.IsForced);
+            w.WriteNumber("forceFailureCount", p.ForceFailureCount);
+            WriteNullableString(w, "lastForceFailureReason", p.LastForceFailureReason);
+            WriteNullableString(w, "forcingType", p.ForcingType);
+            WriteNullableString(w, "firstCompile", p.FirstCompile?.ToString("O"));
+            WriteNullableString(w, "lastExecution", p.LastExecution?.ToString("O"));
+            w.WriteNumber("countCompiles", p.CountCompiles);
+            w.WriteBoolean("isVariant", p.IsVariant);
+            WriteNullableNumber(w, "countExecutions", p.CountExecutions);
+            WriteNullableNumber(w, "avgDurationUs", p.AvgDurationUs);
+            WriteNullableNumber(w, "avgCpuUs", p.AvgCpuUs);
+            WriteNullableNumber(w, "avgLogicalReads", p.AvgLogicalReads);
+            WriteNullableNumber(w, "avgRows", p.AvgRows);
+            w.WriteEndObject();
+        }
+        w.WriteEndArray();
+        w.WriteStartArray("intervals");
+        foreach (var i in h.Intervals)
+        {
+            w.WriteStartObject();
+            w.WriteNumber("planId", i.PlanId);
+            w.WriteString("start", i.Start.ToString("O"));
+            w.WriteString("end", i.End.ToString("O"));
+            w.WriteNumber("executions", i.Executions);
+            WriteNullableNumber(w, "avgDurationUs", i.AvgDurationUs);
+            WriteNullableNumber(w, "avgLogicalReads", i.AvgLogicalReads);
+            w.WriteEndObject();
+        }
+        w.WriteEndArray();
+        w.WriteStartArray("hints");
+        foreach (var hint in h.Hints)
+        {
+            w.WriteStartObject();
+            w.WriteNumber("queryId", hint.QueryId);
+            w.WriteString("text", Safe(hint.Text));
+            w.WriteNumber("failureCount", hint.FailureCount);
+            WriteNullableString(w, "lastFailureReason", hint.LastFailureReason);
+            WriteNullableString(w, "source", hint.Source);
+            w.WriteEndObject();
+        }
+        w.WriteEndArray();
+        w.WriteStartArray("variants");
+        foreach (var v in h.Variants)
+        {
+            w.WriteStartObject();
+            w.WriteNumber("variantQueryId", v.VariantQueryId);
+            w.WriteNumber("parentQueryId", v.ParentQueryId);
+            w.WriteNumber("dispatcherPlanId", v.DispatcherPlanId);
+            w.WriteEndObject();
+        }
+        w.WriteEndArray();
+        w.WriteEndObject();
+    }
+
+    private static void WriteTables(Utf8JsonWriter w, List<Plans.TableInfo>? tables)
+    {
+        if (tables is null)
+        {
+            w.WriteNull("tables");
+            return;
+        }
+        w.WriteStartArray("tables");
+        foreach (var t in tables)
+        {
+            w.WriteStartObject();
+            w.WriteString("database", Safe(t.Database));
+            w.WriteString("schema", Safe(t.Schema));
+            w.WriteString("name", Safe(t.Name));
+            WriteNullableNumber(w, "rowCount", t.RowCount);
+            WriteNullableString(w, "error", t.Error);
+            w.WriteStartArray("indexes");
+            foreach (var i in t.Indexes)
+            {
+                w.WriteStartObject();
+                w.WriteNumber("indexId", i.IndexId);
+                WriteNullableString(w, "name", i.Name);
+                w.WriteString("type", i.Type);
+                w.WriteBoolean("isUnique", i.IsUnique);
+                w.WriteBoolean("isPrimaryKey", i.IsPrimaryKey);
+                WriteNullableString(w, "filter", i.Filter);
+                WriteNullableString(w, "keyColumns", i.KeyColumns);
+                WriteNullableString(w, "includedColumns", i.IncludedColumns);
+                WriteNullableNumber(w, "seeks", i.Seeks);
+                WriteNullableNumber(w, "scans", i.Scans);
+                WriteNullableNumber(w, "lookups", i.Lookups);
+                WriteNullableNumber(w, "updates", i.Updates);
+                w.WriteEndObject();
+            }
+            w.WriteEndArray();
+            w.WriteStartArray("statistics");
+            foreach (var s in t.Statistics)
+            {
+                w.WriteStartObject();
+                w.WriteNumber("statsId", s.StatsId);
+                w.WriteString("name", Safe(s.Name));
+                w.WriteBoolean("autoCreated", s.AutoCreated);
+                w.WriteBoolean("userCreated", s.UserCreated);
+                WriteNullableString(w, "lastUpdated", s.LastUpdated?.ToString("yyyy-MM-ddTHH:mm:ss"));
+                WriteNullableNumber(w, "rows", s.Rows);
+                WriteNullableNumber(w, "rowsSampled", s.RowsSampled);
+                WriteNullableNumber(w, "modificationCounter", s.ModificationCounter);
+                WriteNullableNumber(w, "steps", s.Steps);
+                w.WriteEndObject();
+            }
+            w.WriteEndArray();
+            w.WriteEndObject();
+        }
+        w.WriteEndArray();
     }
 
     private static void WriteNullableNumber(Utf8JsonWriter w, string name, double? value)

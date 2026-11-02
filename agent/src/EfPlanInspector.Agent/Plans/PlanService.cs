@@ -122,6 +122,9 @@ internal sealed class PlanService : IDisposable
                 "snapshot" => PlanResolver.Resolve(session, statement.Command),
                 "enablePlanStats" => EnablePlanStats(session, statement.Command),
                 "compare" => Compare(session, statement.Command),
+                "history" => Diagnosis.History(session, statement.Command),
+                "tables" => Diagnosis.Tables(session, statement.Command),
+                "replay" => Diagnosis.Replay(session, statement.Command),
                 _ => PlanResult.Fail(PlanStatus.Unsupported, "Unknown request: " + kind),
             };
         }

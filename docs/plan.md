@@ -26,6 +26,10 @@
 14. No Parameter Sensitive Plan variants appeared for the QueryLab queries, so the variants test uses two cache rows created by different SET options. The resolver also looks up PSP variants by hash, because their cached text gets an extra PLAN PER VALUE option.
 15. The low-privilege tests create a login on the test server (`efpi_lowpriv_<8 hex>`) with a user in EfInspectorTest only, and drop it afterwards. That is a server-level object, outside EfInspectorTest.
 16. The plugin depends on the bundled `com.intellij.modules.jcef` plugin, which holds JCEF in Rider 2026.2. Rider's JCEF is Chromium 144; html-query-plan rendered a SQL Server 2025 plan in headless Chrome 156 here.
+17. Findings uses actual plans when it can (replay, then last actual plan), because the compiled-versus-runtime and estimate rules need runtime data. When values are masked the plugin doesn't know them, so the compiled-versus-runtime rule only uses runtime values inside an actual plan, and the tab says so.
+18. Memory grant rule: granted at least 1024 KB and at most a quarter of it used. Estimate rule: estimated rows (per execution times actual executions) against actual rows, off by 10x or more, ignoring operators where both are under 10 rows. Compute Scalar roots often have no runtime counters, so the compiled-versus-runtime finding reports the first operator down the tree that has them.
+19. SQL Server refuses Query Store hints on a query that has a forced plan, so the history test checks forcing and hints one after the other.
+20. The optimizer timeout fixture is html-query-plan's issue1 plan with StatementOptmEarlyAbortReason changed to TimeOut, because no test plan or QueryLab query times out.
 
 ## Approach
 

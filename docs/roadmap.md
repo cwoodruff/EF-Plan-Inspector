@@ -22,7 +22,7 @@ Gate: builds, unit tests and verifyPlugin pass; Run and Debug checked by hand in
 - Plan tab (graphical plan with html-query-plan in JCEF, XML fallback, Open XML, Save .sqlplan with a warning) and Stats tab.
 - Readable messages for missing permissions, and an explicit button to enable LAST_QUERY_PLAN_STATS.
 
-## Milestone 3: Diagnosis
+## Milestone 3: Diagnosis (done)
 
 - Compare tab: the plan the app used beside a fresh compile for the latest runtime value.
 - Findings tab: rules over the plan XML, each stating what the plan shows and which values prove it.

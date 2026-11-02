@@ -45,6 +45,8 @@ Sample messages live in `docs/protocol-fixtures/`. The agent's tests write them 
 - `status`: `ok`, `noPlan`, `unsupported` (not SQL Server through Microsoft.Data.SqlClient, or a parameter type that can't be declared), `notLocal` (host not allowed), `permission`, `refused`, `appExited` (set by the plugin), `error`.
 - `message`: why, when `status` is not `ok`. `notes`: explanations that apply even when `ok`, such as why stats are absent.
 - `permissions`: null, or `viewServerPerformanceState`, `viewServerState`, `viewDatabaseState`, `showplan`, `alterScopedConfiguration`, `lastQueryPlanStats`, `productVersion`, `database`.
+- `history`: null, or Query Store data for `history` requests: `queryHash`, `state`, `desiredState`, `captureMode`, `plans` (plan and query ids, forcing, variant flag, compiles, averages), `intervals` (per plan and interval: executions, average duration and reads), `hints` (Query Store hints) and `variants` (Parameter Sensitive Plan variant links).
+- `tables`: null, or for `tables` requests one entry per user table in the plan: `database`, `schema`, `name`, `rowCount`, `error`, `indexes` (key and included columns, uniqueness, usage counts) and `statistics` (last updated, rows, rows sampled, modifications since the update, steps).
 - `plans`: each has `label` (`CachedPlan`, `LastActualPlan`, `QueryStorePlan`, `FreshCompile`, `ActualReplay`), `queryHash`, `queryPlanHash`, `statementText`, `xml` (showplan XML; may contain parameter values), `stats` (from sys.dm_exec_query_stats, times in microseconds, `setOptions` from sys.dm_exec_plan_attributes) and `queryStore` (Query Store ids, forcing, and averages), each null when not applicable.
 
 ## Plugin to agent
@@ -54,4 +56,13 @@ Sample messages live in `docs/protocol-fixtures/`. The agent's tests write them 
 | `welcome` | Reply to a valid `hello` | `protocol` |
 | `request` | The user asks for plan work | `requestId` (unique per connection), `kind`, `sqlHash` |
 
-Request kinds: `snapshot` (read the plans again), `enablePlanStats` (turn on LAST_QUERY_PLAN_STATS in the statement's database, then snapshot; only after the user confirms), `compare` (snapshot plus a fresh compile for the latest runtime values). The agent answers every request with a `response` of the same `kind`.
+Request kinds:
+
+- `snapshot`: read the plans again.
+- `enablePlanStats`: turn on LAST_QUERY_PLAN_STATS in the statement's database, then snapshot. Only after the user confirms.
+- `compare`: snapshot plus a fresh compile for the latest runtime values.
+- `history`: Query Store history for the statement's query hash.
+- `tables`: indexes, statistics and row counts for the tables in the statement's plan.
+- `replay`: run the statement again under SET STATISTICS XML ON for an actual plan. Only after the user confirms, and the agent refuses anything but a single read-only SELECT from a LINQ query (`status` `refused`).
+
+The agent answers every request with a `response` of the same `kind`.

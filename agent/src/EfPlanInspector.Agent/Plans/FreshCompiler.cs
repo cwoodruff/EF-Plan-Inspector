@@ -105,26 +105,7 @@ internal static class FreshCompiler
     {
         using var call = session.Command(name, CommandType.StoredProcedure);
         foreach (var p in values)
-        {
-            var parameter = call.CreateParameter();
-            parameter.ParameterName = p.Name;
-            if (p.ProviderType is not null && TrySetProviderType(parameter, p.ProviderType))
-            {
-                // SqlDbType set; size, precision and scale below complete the type.
-            }
-            else if (Enum.TryParse<DbType>(p.DbType, out var dbType))
-            {
-                parameter.DbType = dbType;
-            }
-            if (p.Size != 0)
-                parameter.Size = p.Size;
-            if (p.Precision != 0)
-                parameter.Precision = p.Precision;
-            if (p.Scale != 0)
-                parameter.Scale = p.Scale;
-            parameter.Value = p.Value ?? DBNull.Value;
-            call.Parameters.Add(parameter);
-        }
+            call.Parameters.Add(PlanSession.CreateParameter(call, p));
         return Pick(PlanSession.ReadPlans(call), "rpc");
     }
 
@@ -145,22 +126,6 @@ internal static class FreshCompiler
                 return new Result(xml, hashes, method);
         }
         return null;
-    }
-
-    private static bool TrySetProviderType(DbParameter parameter, string providerType)
-    {
-        var property = parameter.GetType().GetProperty("SqlDbType");
-        if (property is null || !property.CanWrite || !property.PropertyType.IsEnum)
-            return false;
-        try
-        {
-            property.SetValue(parameter, Enum.Parse(property.PropertyType, providerType, ignoreCase: true));
-            return true;
-        }
-        catch (ArgumentException)
-        {
-            return false;
-        }
     }
 }
 

@@ -442,6 +442,13 @@ public class PlanTests
                     command.Parameters.Add("@text", SqlDbType.NVarChar, -1).Value = "SELECT 1";
                 if (name is "CacheByHash" or "QueryStoreByHash")
                     command.Parameters.Add("@hash", SqlDbType.Binary, 8).Value = new byte[8];
+                if (name == "QueryStoreHistory")
+                    command.Parameters.Add("@hash", SqlDbType.Binary, 8).Value = new byte[8];
+                if (name == "TableInfo")
+                {
+                    command.Parameters.Add("@schema", SqlDbType.NVarChar, 128).Value = "dbo";
+                    command.Parameters.Add("@table", SqlDbType.NVarChar, 128).Value = "Items";
+                }
                 if (name == "PlanStats")
                     command.Parameters.Add("@handle", SqlDbType.VarBinary, 64).Value = new byte[64];
                 using var reader = command.ExecuteReader();

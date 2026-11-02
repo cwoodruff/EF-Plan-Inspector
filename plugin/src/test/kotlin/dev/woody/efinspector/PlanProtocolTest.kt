@@ -69,6 +69,42 @@ class PlanProtocolTest {
     }
 
     @Test
+    fun `reads a history response`() {
+        val response = single("response-history.ndjson") as PlanResponse
+        assertEquals(RequestKind.HISTORY, response.kind)
+        val history = response.result.history!!
+        assertEquals("READ_WRITE", history.state)
+        assertEquals("ALL", history.captureMode)
+        val plan = history.plans.single()
+        assertEquals(34, plan.planId)
+        assertTrue(plan.isForced)
+        assertEquals("MANUAL", plan.forcingType)
+        assertEquals(1, plan.forceFailureCount)
+        assertEquals(120.5, plan.avgDurationUs)
+        assertEquals(9, history.intervals.single().executions)
+        assertEquals("OPTION (MAXDOP 1)", history.hints.single().text)
+        assertEquals(13, history.variants.single().variantQueryId)
+        assertNull(response.result.tables)
+    }
+
+    @Test
+    fun `reads a tables response`() {
+        val response = single("response-tables.ndjson") as PlanResponse
+        val tables = response.result.tables!!
+        assertEquals(2, tables.size)
+        val items = tables[0]
+        assertEquals(300000, items.rowCount)
+        assertNull(items.error)
+        assertEquals(listOf("PK_Items", "IX_Items_Category"), items.indexes.map { it.name })
+        assertTrue(items.indexes[0].isPrimaryKey)
+        assertEquals(411, items.indexes[1].seeks)
+        val stats = items.statistics.single()
+        assertEquals(4, stats.modificationCounter)
+        assertEquals("2026-11-01T11:00:00", stats.lastUpdated)
+        assertTrue(tables[1].error!!.contains("another database"))
+    }
+
+    @Test
     fun `writes the request the agent expects`() {
         val expected = Json.parseToJsonElement(Fixtures.protocolLines("request.ndjson").single())
         assertEquals(expected, Json.parseToJsonElement(PlanProtocol.request(7, RequestKind.COMPARE, "e004ebd5b5532a4b")))

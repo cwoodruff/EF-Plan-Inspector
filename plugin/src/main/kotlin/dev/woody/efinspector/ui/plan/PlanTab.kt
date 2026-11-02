@@ -29,6 +29,7 @@ class PlanTab(private val project: Project, private val service: InspectorServic
     private val refresh = JButton("Refresh")
     private val openXml = JButton("Open XML")
     private val save = JButton("Save .sqlplan")
+    private val replay = JButton("Replay for actual plan")
     private val label = JBLabel().apply { setCopyable(true) }
     private val notes = JBLabel().apply { foreground = UIUtil.getContextHelpForeground() }
     private val content = JPanel(BorderLayout())
@@ -49,6 +50,7 @@ class PlanTab(private val project: Project, private val service: InspectorServic
             add(refresh)
             add(openXml)
             add(save)
+            add(replay)
         }
         val header = JPanel().apply {
             layout = BoxLayout(this, BoxLayout.Y_AXIS)
@@ -67,6 +69,7 @@ class PlanTab(private val project: Project, private val service: InspectorServic
         }
         openXml.addActionListener { current()?.let { PlanActions.openXml(project, it) } }
         save.addActionListener { current()?.let { PlanActions.save(project, it) } }
+        replay.addActionListener { confirmReplay() }
     }
 
     private fun current(): PlanEntry? = (plans.selectedItem as? PlanItem)?.entry
@@ -89,7 +92,19 @@ class PlanTab(private val project: Project, private val service: InspectorServic
         refresh.text = if (refreshing) "Refreshing..." else "Refresh"
         refresh.toolTipText = if (connected) "Read the plan again from SQL Server." else "The app has exited; plans can only be read while it runs."
 
-        val items = result.plans.withIndex().map { (i, p) -> PlanItem(p, describe(p, i, result.plans)) }
+        val replayResult = planState.responses[RequestKind.REPLAY]
+        val replaying = planState.pending.contains(RequestKind.REPLAY)
+        val linq = selection.group.latest?.command?.source == "LinqQuery"
+        replay.isEnabled = connected && linq && !replaying
+        replay.text = if (replaying) "Replaying..." else "Replay for actual plan"
+        replay.toolTipText = when {
+            !connected -> "The app has exited."
+            !linq -> "Only LINQ queries can be replayed; this command came from ${selection.group.latest?.command?.source}."
+            else -> "Runs the query again with the latest values under SET STATISTICS XML ON for an actual plan. Read-only queries only."
+        }
+
+        val all = result.plans + replayResult?.plans.orEmpty()
+        val items = all.withIndex().map { (i, p) -> PlanItem(p, describe(p, i, all)) }
         val previous = current()
         updating = true
         plans.removeAllItems()
@@ -97,13 +112,33 @@ class PlanTab(private val project: Project, private val service: InspectorServic
         plans.selectedItem = items.firstOrNull { it.entry == previous } ?: items.firstOrNull()
         updating = false
 
-        notes.text = if (result.notes.isEmpty()) "" else "<html>" + PlanStates.html(result.notes.joinToString("\n")) + "</html>"
+        val replayNotes = replayResult?.let { r ->
+            if (r.status == dev.woody.efinspector.protocol.PlanStatus.OK) r.notes else listOfNotNull("Replay: " + (r.message ?: r.status))
+        }.orEmpty()
+        val allNotes = result.notes + replayNotes
+        notes.text = if (allNotes.isEmpty()) "" else "<html>" + PlanStates.html(allNotes.joinToString("\n")) + "</html>"
         if (items.isEmpty()) {
             state.showEmpty("SQL Server returned no plan.")
             return
         }
         showSelectedPlan()
         state.showContent()
+    }
+
+    private fun confirmReplay() {
+        val s = selection ?: return
+        val answer = com.intellij.openapi.ui.Messages.showOkCancelDialog(
+            project,
+            "Replay runs this query again against ${s.group.latest?.command?.database ?: "the database"} with the latest captured values, " +
+                "under SET STATISTICS XML ON, to get an actual plan with real row counts.\n\n" +
+                "Only a single read-only SELECT from a LINQ query is replayed; the agent refuses anything else. " +
+                "The query's results are discarded, but it does run, with its normal cost.",
+            "Replay for Actual Plan",
+            "Replay",
+            com.intellij.openapi.ui.Messages.getCancelButton(),
+            com.intellij.openapi.ui.Messages.getQuestionIcon(),
+        )
+        if (answer == com.intellij.openapi.ui.Messages.OK) service.request(s.run.id, RequestKind.REPLAY, s.group.sqlHash)
     }
 
     private fun describe(plan: PlanEntry, index: Int, all: List<PlanEntry>): String {

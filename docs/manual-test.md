@@ -46,3 +46,15 @@ Use Settings > Appearance to switch themes. Do steps 2 to 6 once in a light them
 9. If LAST_QUERY_PLAN_STATS is off, click Turn on LAST_QUERY_PLAN_STATS. Expected: a confirmation naming EfInspectorTest and the cost; after OK, the line shows it on and the Plan tab lists a `LastActualPlan` as well. Turn it off afterwards with `ALTER DATABASE SCOPED CONFIGURATION SET LAST_QUERY_PLAN_STATS = OFF` in EfInspectorTest.
 10. Run the `recompile` scenario. Expected: the Plan tab shows `QueryStorePlan` and a note that OPTION (RECOMPILE) plans are not cached; the Stats tab shows Query Store averages.
 11. Stop the app. Expected: Plan and Stats still show what was captured; Refresh is disabled with a tooltip saying the app has exited.
+
+## Milestone 3: diagnosis
+
+Keep QueryLab running in `serve` mode and run `/scenario/sniffing` again in the browser.
+
+1. Select the `SUM` statement, open the Compare tab and click Compile for the latest values. Expected: two plans side by side. Left: `CachedPlan` compiled for `N'rare'` with an Index Seek. Right: `FreshCompile` compiled for `N'common'` with a Clustered Index Scan. The line above says the plan shapes differ.
+2. Open the Plan tab and click Replay for actual plan, then Replay in the confirmation. Expected: an `ActualReplay` entry appears in the plan list; its operators show actual row counts.
+3. Open the Findings tab. Expected: it analyzes `ActualReplay` and lists "Plan compiled for a different value" (`@category`, compiled `N'rare'`, runtime `N'common'`) and at least one "Far more rows than estimated", each with its values.
+4. Select the ExecuteUpdate statement (run `/scenario/execute-update` first). Expected: Replay for actual plan is disabled, with a tooltip saying only LINQ queries can be replayed.
+5. Open the History tab on the `SUM` statement. Expected: Query Store state READ_WRITE, at least one plan with executions and average duration, and intervals below.
+6. Open the Tables tab. Expected: `dbo.Items` with 300000 rows, indexes `PK_Items` and `IX_Items_Category` with seeks and scans, and statistics with last updated times.
+7. Stop the app and look at each tab again. Expected: what was already read stays; Compare and Replay are disabled with a tooltip; History and Tables say they are read while the app runs if they were never opened.

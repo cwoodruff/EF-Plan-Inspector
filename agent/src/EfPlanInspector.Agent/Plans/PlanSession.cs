@@ -59,6 +59,42 @@ internal sealed class PlanSession : IDisposable
         return parameter;
     }
 
+    /// <summary>A parameter with the captured type, size, precision, scale and real value.</summary>
+    public static DbParameter CreateParameter(DbCommand command, CapturedParameter p)
+    {
+        var parameter = command.CreateParameter();
+        parameter.ParameterName = p.Name;
+        if (p.ProviderType is null || !TrySetProviderType(parameter, p.ProviderType))
+        {
+            if (Enum.TryParse<DbType>(p.DbType, out var dbType))
+                parameter.DbType = dbType;
+        }
+        if (p.Size != 0)
+            parameter.Size = p.Size;
+        if (p.Precision != 0)
+            parameter.Precision = p.Precision;
+        if (p.Scale != 0)
+            parameter.Scale = p.Scale;
+        parameter.Value = p.Value ?? DBNull.Value;
+        return parameter;
+    }
+
+    private static bool TrySetProviderType(DbParameter parameter, string providerType)
+    {
+        var property = parameter.GetType().GetProperty("SqlDbType");
+        if (property is null || !property.CanWrite || !property.PropertyType.IsEnum)
+            return false;
+        try
+        {
+            property.SetValue(parameter, Enum.Parse(property.PropertyType, providerType, ignoreCase: true));
+            return true;
+        }
+        catch (ArgumentException)
+        {
+            return false;
+        }
+    }
+
     public void Execute(string resource)
     {
         using var command = Resource(resource);

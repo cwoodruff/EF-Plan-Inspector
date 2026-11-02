@@ -77,6 +77,15 @@ Plan tests, which run one at a time because they share the plan cache:
 - Guards: a non-local host refuses plan work unless allowed; a low-privilege login gets a readable message.
 - Every embedded .sql resource runs against the server.
 
+Diagnosis tests:
+
+- QueryHash matches across the cached plan, the fresh compile and the replay; the replay carries runtime value `common` against compiled value `rare`.
+- Replay refuses ExecuteUpdate, SaveChanges and raw SQL even when asked directly, and row data stays unchanged.
+- History lists Query Store plans and intervals, a forced plan after sp_query_store_force_plan, and a hint after sp_query_store_set_hints. Both are undone afterwards.
+- Tables lists Items with 300,000 rows, its indexes and key columns, and statistics with row counts and modification counters.
+
+Plugin Findings tests run each rule against plans from html-query-plan's test_plans and against plans generated from EfInspectorTest (`plugin/src/test/resources/plans/efinspectortest/`), and check that the XML parser refuses a DTD.
+
 The low-privilege tests create a login named `efpi_lowpriv_<8 hex>` with a user in EfInspectorTest only, and drop it afterwards.
 
 They read the connection string from `EFINSPECTOR_TEST_SQL`. Any login with rights to create a database will do; the tests always use their own database, `EfInspectorTest`, which they create, seed and may drop. They never touch another database.
